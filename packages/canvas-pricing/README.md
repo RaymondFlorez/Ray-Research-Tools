@@ -237,6 +237,15 @@ memory as a typed array. Measured in Chromium on this machine:
 | 40 American legs | `standard` | 52.4–54.3ms | 57.8–58.0ms | passed |
 | 40 American legs | `exact` | 150.7–152.4ms | 159.8–173.1ms | not needed |
 | the demo's book, half American | `standard` | 27.3–28.0ms | 28.2–38.8ms | passed |
+| 40 American legs, spot tick | `standard` | 9.2–9.7ms | 12.2–16.1ms | passed |
+| the demo's book, spot tick | `standard` | 8.5ms | 8.9ms | passed |
+
+The last two rows are not full reprices. The module keeps the boundaries it solves, and a
+boundary does not depend on the spot, so a reprice after only the spot moved solves none
+(`GridResult.guard.boundarySolves` is zero, and the checks assert it). Every full-reprice
+row above is measured with `clearBoundaries()` before each run, and the two kinds are never
+mixed in one distribution. The spot-tick rows were measured on 1 December; that day's
+full reprices of the all-American book were 52–55ms, the same as the 27 November rows.
 
 Ranges are across runs: two of `scripts/bench-grid-wasm.mjs` for the all-American book, three
 of `apps/canvas-demo/scripts/payoff-shots.mjs` for the demo's. Against PRD 7.1's 40ms p50 and
@@ -511,10 +520,10 @@ against nothing at all.
 - **The surprise series is the caller's.** `estimateShockShape` takes event dates with a
   policy surprise and the curve's moves; extracting surprises from futures, and choosing
   which days count as policy events, happens before it.
-- **The hardest book misses PRD 7.1's 40ms median in the browser at Standard.** Forty
-  American legs reprice in Chromium at 52.4–54.3ms p50 (58ms p95, inside the 90ms); the
-  demo's half-American book meets it at 27–28ms, and Draft meets it on either. A book with
-  more American legs than that drags at Draft to stay inside the median.
+- **A full reprice of the hardest book misses PRD 7.1's 40ms median in the browser at
+  Standard.** Forty American legs reprice from nothing in Chromium at 52–55ms p50 (inside
+  the 90ms p95); a spot tick meets it at 9.2–9.7ms, and so do Draft and the demo's
+  half-American book. A change of vol, rate, dividend or decay is a full reprice.
 - **Cash dividends on the grid are over budget in the browser at Standard.** A book of
   40 dividend-paying American legs reprices in 59ms native but 125–132ms in WASM at Standard,
   76–80ms at Draft; the browser should drag at Draft.

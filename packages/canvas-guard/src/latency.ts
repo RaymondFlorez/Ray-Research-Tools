@@ -149,7 +149,7 @@ export const LATENCY_BUDGETS: readonly BudgetedInteraction[] = [
       p95Ms: 58.0,
       where: 'scripts/bench-grid-wasm.mjs: 40 American legs across a 25x15 grid at `standard` in headless Chromium, 41 runs',
       caveat:
-        'the hardest book there is, every leg American, at the quality the canvas settles at: inside the 90ms p95 and the 300ms ceiling, outside the 40ms p50. The figure recorded is the one that misses. At `draft` the same book reprices in 22.6ms p50; the demo\'s mixed-exercise book (half its legs American) reprices at `standard` in 27.3 to 28.0ms p50 across runs (apps/canvas-demo/scripts/payoff-shots.mjs), inside both. 40 European legs reprice in 2.3ms.',
+        'the hardest book there is, every leg American, at the quality the canvas settles at: inside the 90ms p95 and the 300ms ceiling, outside the 40ms p50. The figure recorded is the one that misses. At `draft` the same book reprices in 22.6ms p50; the demo\'s mixed-exercise book (half its legs American) reprices at `standard` in 27.3 to 28.0ms p50 across runs (apps/canvas-demo/scripts/payoff-shots.mjs), inside both. A spot tick, where only the underlier moved and the module keeps every boundary from the last reprice, takes the all-American book to 9.2 to 9.7ms p50 — inside the target, and not the figure recorded, because it is not a full reprice. 40 European legs reprice in 2.3ms.',
     },
   },
   {

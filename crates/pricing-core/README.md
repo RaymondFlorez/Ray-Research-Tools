@@ -434,6 +434,22 @@ level share one, and an escalated stratum reuses its column's. `examples/grid_be
 prints where the time now goes: a boundary at 20µs, a cell's price from its table at 0.35µs
 and its Greeks at 0.1µs, and the guard's solves at 51µs each.
 
+**And across reprices, when only the spot moves.** A boundary depends on the scheme, the
+rate, the dividend, the volatility and the time, so when the underlier ticks and nothing
+else moves, every boundary a grid needs is one it solved last time. `grid::TableCache`
+keeps them, keyed on the exact bits of those five, and `reprice_grid_reusing` reprices
+through it; the WASM module keeps one, and `pc_grid_cache_clear` empties it.
+`GridResult::boundary_solves` says how many a reprice actually solved, so a timing taken
+off the cache cannot pass for a full reprice. On the hardest book — 40 American legs at
+Standard — a spot tick solves none and reprices in Chromium at 9.2–9.7ms p50, against
+52–55ms for the full reprice (`scripts/bench-grid-wasm.mjs`, which reports the two as
+separate rows). Tables are shared rather than copied: copying 2.3KB in and out of the
+map cost a full reprice 3–5% in an interleaved comparison with the module before the
+cache, and sharing them brought that to within 1% either way. `tests/pricing.rs` holds a
+session through one cache — spot ticks, a change of decay, of quality and of market, an
+escalating guard, a capacity of 7 that empties mid-session — to fresh reprices, bit for
+bit.
+
 Every value is the same expression with its operands in the same order, so every price is
 the same to the bit: `examples/bits_digest.rs` folds 30,720 Andersen-Lake prices across every
 scheme and every grid cell over three books, three qualities, three decays, three markets and
@@ -781,10 +797,12 @@ WASM.
 - **The cluster.** "100k paths x 252 steps x 40 assets runs on Ray ... result matrices
   persist to S3": no Ray and no S3. What exists is the per-path arithmetic they would
   distribute, at 3.3e7 asset-steps a second on one core.
-- **PRD 7.1's median on the hardest book in a browser.** Forty American legs at Standard
-  reprice in Chromium at 52–54ms p50, inside the 90ms p95 but over the 40ms median; Draft and
-  the demo's half-American book meet both. What is left is about 600 boundary solves, each
-  dominated by two normal CDFs a quadrature point, and the guard's own solves.
+- **PRD 7.1's median on the hardest book in a browser, for a full reprice.** Forty American
+  legs at Standard reprice from nothing in Chromium at 52–55ms p50, inside the 90ms p95 but
+  over the 40ms median. A spot tick, the common case, meets it at 9.2–9.7ms because the
+  boundaries are kept; a change of vol, rate, dividend or decay re-solves them and is a
+  full reprice. What a full reprice spends is about 600 boundary solves, each dominated by
+  two normal CDFs a quadrature point, and the guard's own solves.
 - **The adjoint is not faster than bumping.** Ten American Greeks by adjoint take about a
   tenth longer than 25 bumped prices; each call solves the boundary once per seeded sweep, and
   the spot sweep's solve could be shared.

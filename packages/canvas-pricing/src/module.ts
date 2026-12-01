@@ -82,6 +82,7 @@ export interface PricingExports {
   pc_grid_axis_ptr(which: number): number;
   pc_grid_axis_len(which: number): number;
   pc_guard_value(which: number): number;
+  pc_grid_cache_clear(): void;
   pc_guard_badge_ptr(): number;
   pc_guard_badge_len(): number;
 
@@ -205,7 +206,7 @@ const REQUIRED: readonly (keyof PricingExports)[] = [
   'pc_forward_vol', 'pc_event_move', 'pc_realized_vol_se',
   'pc_book_reset', 'pc_book_add_leg', 'pc_book_len', 'pc_grid_reprice',
   'pc_grid_data', 'pc_grid_stride', 'pc_grid_axis_ptr', 'pc_grid_axis_len',
-  'pc_guard_value',
+  'pc_guard_value', 'pc_grid_cache_clear',
   'pc_guard_badge_ptr', 'pc_guard_badge_len',
   'pc_bond_reset', 'pc_bond_add_flow', 'pc_bond_metric', 'pc_bond_price_at_yield',
   'pc_bond_z_spread', 'pc_bond_asset_swap',

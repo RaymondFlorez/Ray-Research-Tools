@@ -7,6 +7,8 @@
 //! ways, and if the fast path has drifted past tolerance the affected region is
 //! repriced exactly. The badge the node shows says which happened.
 
+use std::rc::Rc;
+
 use crate::american;
 use crate::andersen_lake::{self as al, PremiumTable, Solver};
 use crate::bsm::{self, Greeks, Inputs, OptionType};
@@ -169,6 +171,11 @@ pub struct GridResult {
     pub guard: GuardReport,
     /// Repricings performed, the fast path and any escalation together.
     pub repricings: usize,
+    /// Andersen-Lake boundaries solved by this call, at the grid's scheme and
+    /// the guard's together. Fewer than the book needs when a `TableCache`
+    /// held the rest from an earlier call: a reprice after the spot moved
+    /// solves none, and a timing taken that way is not a full reprice.
+    pub boundary_solves: usize,
 }
 
 impl GridResult {
@@ -263,18 +270,25 @@ struct BoundaryCache<'a> {
     /// `legs × vol levels`, in that order. `None` where the solver has nothing
     /// to do: a European leg, a degenerate one, or a put (or mirrored call)
     /// with no interest to collect, which is its European twin.
-    entries: Vec<Option<PremiumTable>>,
+    entries: Vec<Option<Rc<PremiumTable>>>,
     vol_count: usize,
 }
 
 impl<'a> BoundaryCache<'a> {
-    fn build(solver: &'a Solver, book: &[Leg], market: &Market, grid: &GridSpec, decay: f64) -> BoundaryCache<'a> {
+    fn build(
+        solver: &'a Solver,
+        book: &[Leg],
+        market: &Market,
+        grid: &GridSpec,
+        decay: f64,
+        tables: &mut TableCache,
+    ) -> BoundaryCache<'a> {
         let vol_count = grid.vol_shifts.len();
         let mut entries = Vec::with_capacity(book.len() * vol_count);
         for leg in book {
             for &shift in &grid.vol_shifts {
                 entries.push(if leg.style == Style::American {
-                    Self::table(solver, &leg_inputs(leg, market, market.spot, shift, decay))
+                    tables.table(solver, &leg_inputs(leg, market, market.spot, shift, decay))
                 } else {
                     None
                 });
@@ -283,7 +297,68 @@ impl<'a> BoundaryCache<'a> {
         BoundaryCache { solver, entries, vol_count }
     }
 
-    fn table(solver: &Solver, inputs: &Inputs) -> Option<PremiumTable> {
+    fn get(&self, leg_index: usize, vol_index: usize) -> Option<&PremiumTable> {
+        self.entries[leg_index * self.vol_count + vol_index].as_deref()
+    }
+}
+
+/// Boundaries kept from one reprice to the next.
+///
+/// A boundary depends on the scheme, the rate, the dividend, the volatility and
+/// the time to expiry — not on the spot, and not on the strike, since it is
+/// held for a unit strike. When the market's spot ticks and nothing else moves,
+/// a grid's 600 boundaries are the ones it solved last time, so the reprice is
+/// left with the pricing integral at each cell.
+///
+/// Keyed on the exact bits of what the boundary depends on, and a hit returns
+/// the table those bits produced, so a reprice through the cache gives the same
+/// cells to the bit as one without it (`tests/pricing.rs`). A key that differs
+/// in the last bit — a vol shift that rounds differently, a day of decay — is
+/// a different boundary and is solved.
+///
+/// Bounded: past `capacity` tables the cache empties and starts again, which
+/// keeps a long session from growing without limit at the cost of one full
+/// reprice. A table is about 2.3KB.
+#[derive(Debug)]
+pub struct TableCache {
+    // Shared rather than copied: a table is 2.3KB, and copying it into the map,
+    // out of it and into the grid cost a full reprice 3 to 5 percent.
+    tables: std::collections::HashMap<[u64; 5], Rc<PremiumTable>>,
+    capacity: usize,
+    /// Boundaries solved through this cache, ever.
+    pub solves: usize,
+    /// Boundaries served from it instead.
+    pub reused: usize,
+}
+
+impl Default for TableCache {
+    fn default() -> Self {
+        TableCache::with_capacity(2_048)
+    }
+}
+
+impl TableCache {
+    pub fn with_capacity(capacity: usize) -> TableCache {
+        TableCache { tables: std::collections::HashMap::new(), capacity: capacity.max(1), solves: 0, reused: 0 }
+    }
+
+    pub fn len(&self) -> usize {
+        self.tables.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.tables.is_empty()
+    }
+
+    pub fn clear(&mut self) {
+        self.tables.clear();
+    }
+
+    /// The premium table for this contract's boundary at `solver`'s scheme,
+    /// or `None` where there is no boundary to solve: a degenerate contract, or
+    /// a put (or mirrored call) with no interest to collect, which is its
+    /// European twin.
+    fn table(&mut self, solver: &Solver, inputs: &Inputs) -> Option<Rc<PremiumTable>> {
         if inputs.is_degenerate() {
             return None;
         }
@@ -296,12 +371,21 @@ impl<'a> BoundaryCache<'a> {
         if rate <= 0.0 {
             return None;
         }
+        let s = solver.scheme;
+        let scheme = (s.integration as u64) | (s.iterations as u64) << 16 | (s.collocation as u64) << 32 | (s.pricing as u64) << 48;
+        let key = [scheme, rate.to_bits(), dividend.to_bits(), inputs.vol.to_bits(), inputs.time.to_bits()];
+        if let Some(table) = self.tables.get(&key) {
+            self.reused += 1;
+            return Some(Rc::clone(table));
+        }
         let boundary = solver.unit_put_boundary(rate, dividend, inputs.vol, inputs.time);
-        Some(solver.premium_table(&boundary, rate, dividend, inputs.vol, inputs.time))
-    }
-
-    fn get(&self, leg_index: usize, vol_index: usize) -> Option<&PremiumTable> {
-        self.entries[leg_index * self.vol_count + vol_index].as_ref()
+        let table = Rc::new(solver.premium_table(&boundary, rate, dividend, inputs.vol, inputs.time));
+        if self.tables.len() >= self.capacity {
+            self.tables.clear();
+        }
+        self.tables.insert(key, Rc::clone(&table));
+        self.solves += 1;
+        Some(table)
     }
 }
 
@@ -312,21 +396,23 @@ impl<'a> BoundaryCache<'a> {
 /// sampled cells share a vol level — and for a whole vol column at a time when
 /// a stratum escalates. Holding each solve gives the same price, to the bit
 /// (`Solver::price_on` is `price` split at the solve), without repeating it.
-struct GuardCache {
+struct GuardCache<'t> {
     solver: &'static Solver,
-    entries: Vec<Option<Option<PremiumTable>>>,
+    entries: Vec<Option<Option<Rc<PremiumTable>>>>,
     vol_count: usize,
+    tables: &'t mut TableCache,
 }
 
-impl GuardCache {
-    fn new(book: &[Leg], vol_count: usize) -> GuardCache {
-        GuardCache { solver: al::solver_for(al::GUARD), entries: vec![None; book.len() * vol_count], vol_count }
+impl<'t> GuardCache<'t> {
+    fn new(book: &[Leg], vol_count: usize, tables: &'t mut TableCache) -> GuardCache<'t> {
+        GuardCache { solver: al::solver_for(al::GUARD), entries: vec![None; book.len() * vol_count], vol_count, tables }
     }
 
     fn price(&mut self, leg_index: usize, vol_index: usize, inputs: &Inputs) -> f64 {
         let solver = self.solver;
+        let tables = &mut *self.tables;
         let entry = self.entries[leg_index * self.vol_count + vol_index]
-            .get_or_insert_with(|| BoundaryCache::table(solver, inputs));
+            .get_or_insert_with(|| tables.table(solver, inputs));
         match entry {
             Some(table) => solver.price_on(inputs, table),
             None => american::exact_price(inputs),
@@ -358,7 +444,7 @@ fn price_book(
     vol_shift: f64,
     decay: f64,
     cache: Option<(&BoundaryCache<'_>, usize)>,
-    mut exact: Option<&mut GuardCache>,
+    mut exact: Option<&mut GuardCache<'_>>,
 ) -> Cell {
     let mut cell = Cell {
         exact: exact.is_some(),
@@ -436,6 +522,21 @@ pub fn reprice_grid_with_dividends(
     config: &GuardConfig,
     dividends: &[CashDividend],
 ) -> GridResult {
+    reprice_grid_reusing(book, market, grid, config, dividends, &mut TableCache::default())
+}
+
+/// `reprice_grid_with_dividends`, keeping its boundaries in `tables` for the
+/// next call. The cells are the same to the bit either way; what changes is
+/// how many boundaries are solved, which `GridResult::boundary_solves` reports.
+/// The dividend path prices American legs on a tree and solves none.
+pub fn reprice_grid_reusing(
+    book: &[Leg],
+    market: &Market,
+    grid: &GridSpec,
+    config: &GuardConfig,
+    dividends: &[CashDividend],
+    tables: &mut TableCache,
+) -> GridResult {
     let decay = grid.time_decay_days / 365.0;
     let ahead: Vec<CashDividend> = dividends
         .iter()
@@ -443,7 +544,7 @@ pub fn reprice_grid_with_dividends(
         .map(|d| CashDividend { time: d.time - decay, amount: d.amount })
         .collect();
     if ahead.is_empty() {
-        return reprice_grid_inner(book, market, grid, config);
+        return reprice_grid_inner(book, market, grid, config, tables);
     }
 
     let spot_count = grid.spot_shocks.len();
@@ -530,6 +631,7 @@ pub fn reprice_grid_with_dividends(
             badge,
         },
         repricings,
+        boundary_solves: 0,
     }
 }
 
@@ -538,13 +640,15 @@ fn reprice_grid_inner(
     market: &Market,
     grid: &GridSpec,
     config: &GuardConfig,
+    tables: &mut TableCache,
 ) -> GridResult {
     let spot_count = grid.spot_shocks.len();
     let vol_count = grid.vol_shifts.len();
     let decay = grid.time_decay_days / 365.0;
+    let solves_before = tables.solves;
 
     let solver = al::solver_for(grid.quality.scheme());
-    let cache = BoundaryCache::build(solver, book, market, grid, decay);
+    let cache = BoundaryCache::build(solver, book, market, grid, decay, tables);
 
     let mut cells = Vec::with_capacity(spot_count * vol_count);
     for &shock in &grid.spot_shocks {
@@ -579,6 +683,7 @@ fn reprice_grid_inner(
                 badge: badge.to_string(),
             },
             repricings,
+            boundary_solves: tables.solves - solves_before,
         };
     }
 
@@ -601,7 +706,7 @@ fn reprice_grid_inner(
     let strata = spot_count.min(8).max(1);
     let per_stratum = ((cells.len() as f64 * config.sample_fraction) / strata as f64).ceil() as usize;
     let mut rng = Lcg(config.seed);
-    let mut guard = GuardCache::new(book, vol_count);
+    let mut guard = GuardCache::new(book, vol_count, tables);
 
     let mut max_error: f64 = 0.0;
     let mut failing_strata = vec![false; strata];
@@ -682,6 +787,7 @@ fn reprice_grid_inner(
             badge,
         },
         repricings,
+        boundary_solves: guard.tables.solves - solves_before,
     }
 }
 

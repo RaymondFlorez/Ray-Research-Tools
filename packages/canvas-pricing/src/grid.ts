@@ -96,6 +96,13 @@ export interface GuardReport {
   escalatedCells: number;
   /** Repricings performed: the fast path and any escalation together. */
   repricings: number;
+  /**
+   * Andersen-Lake boundaries this reprice solved. The module keeps the
+   * boundaries it solves, and a boundary does not depend on the spot, so a
+   * reprice after only the spot moved solves none — and is not a full reprice.
+   * A timing taken that way says so by this being zero.
+   */
+  boundarySolves: number;
   /** What the node shows the analyst. Composed in Rust, so it cannot drift. */
   badge: string;
 }
@@ -195,6 +202,14 @@ export class GridPricer {
     };
   }
 
+  /**
+   * Forgets the boundaries kept between reprices, so the next reprice solves
+   * all it needs: what a measurement of a full reprice has to start from.
+   */
+  clearBoundaries(): void {
+    this.exports.pc_grid_cache_clear();
+  }
+
   /** The guard's own report on the grid it just produced. */
   private guard(): GuardReport {
     const w = this.exports;
@@ -204,6 +219,7 @@ export class GridPricer {
       tolerance: w.pc_guard_value(2),
       escalatedCells: w.pc_guard_value(3),
       repricings: w.pc_guard_value(4),
+      boundarySolves: w.pc_guard_value(5),
       badge: readUtf8(w.memory, w.pc_guard_badge_ptr(), w.pc_guard_badge_len()),
     };
   }

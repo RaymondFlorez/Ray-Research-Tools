@@ -174,6 +174,8 @@ try {
   // 3. Every book computes, and the 40-leg one holds the budget in-browser.
   const timings = [];
   for (const key of ['reversal', 'butterfly', 'book']) {
+    // Each book's first reprice is a full one: nothing kept from the last book.
+    await page.evaluate(() => window.__clearBoundaries());
     await page.selectOption('#strategy', key);
     await page.waitForTimeout(150);
     const r = await page.evaluate(() => {
@@ -201,6 +203,10 @@ try {
   const samples = await page.evaluate(() => {
     const out = [];
     for (let i = 0; i < 40; i += 1) {
+      // A full reprice each time: the module would otherwise serve every
+      // boundary from the last run, and this distribution would not be one of
+      // full reprices.
+      window.__clearBoundaries();
       window.__recompute();
       out.push(window.__payoff().elapsedMs);
     }
@@ -212,6 +218,26 @@ try {
   check('40-leg book: p95 of 41 repricings, the cold one included, inside the 90ms budget', p95 < 90, `p50 ${p50.toFixed(1)}ms, p95 ${p95.toFixed(1)}ms`);
   check('40-leg book: no repricing over the 300ms hard ceiling', worst < 300, `slowest ${worst.toFixed(1)}ms`);
   console.log(`     PRD 7.1's p50 target for this interaction is 40ms: ${p50 <= 40 ? 'met' : 'not met'} at ${p50.toFixed(1)}ms`);
+  // The spot ticks and nothing else moves: the boundaries are the ones just
+  // solved, so the reprice solves none. Reported on its own line, not mixed
+  // into the full-reprice distribution above, which it would flatter.
+  const ticks = await page.evaluate(() => {
+    window.__clearBoundaries();
+    window.__recompute();
+    const out = [];
+    for (let i = 0; i < 40; i += 1) {
+      window.__setSpot(100 * (1 + (i - 20) * 0.0005));
+      window.__recompute();
+      const g = window.__payoff();
+      out.push({ ms: g.elapsedMs, solves: g.guard.boundarySolves });
+    }
+    window.__setSpot(100);
+    window.__recompute();
+    return out;
+  });
+  const tickMs = ticks.map((t) => t.ms).sort((a, b) => a - b);
+  check('40-leg book, spot tick: no boundary re-solved', ticks.every((t) => t.solves === 0), `${ticks.filter((t) => t.solves > 0).length} of 40 solved some`);
+  console.log(`     a spot tick, boundaries kept: p50 ${tickMs[Math.ceil(0.5 * tickMs.length) - 1].toFixed(1)}ms, p95 ${tickMs[Math.ceil(0.95 * tickMs.length) - 1].toFixed(1)}ms (not a full reprice)`);
   check('the guard ran on the mixed-exercise book',
     book.guard.outcome === 'passed' || book.guard.outcome === 'escalated',
     `${book.guard.outcome}: ${book.guard.badge}`);

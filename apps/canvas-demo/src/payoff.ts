@@ -351,6 +351,12 @@ compute();
 Object.assign(window as unknown as Record<string, unknown>, {
   __payoff: () => latest,
   __recompute: compute,
+  // The module keeps boundaries between reprices; a measurement of a full
+  // reprice clears them first, and one of a spot tick moves only the spot.
+  __clearBoundaries: () => grid.clearBoundaries(),
+  __setSpot: (spot: number) => {
+    market.spot = spot;
+  },
   __surface: () => ({
     view: view.value,
     camera: { azimuth: camera.azimuth, elevation: camera.elevation },

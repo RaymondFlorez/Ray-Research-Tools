@@ -387,7 +387,17 @@ thread_local! {
     static SPOT_AXIS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static VOL_AXIS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static BADGE: RefCell<String> = const { RefCell::new(String::new()) };
-    static REPORT: RefCell<[f64; 5]> = const { RefCell::new([0.0; 5]) };
+    static REPORT: RefCell<[f64; 6]> = const { RefCell::new([0.0; 6]) };
+    // Boundaries kept from one reprice to the next: a reprice after the spot
+    // ticks solves none of them again. `pc_grid_cache_clear` empties it.
+    static TABLES: RefCell<grid::TableCache> = RefCell::new(grid::TableCache::default());
+}
+
+/// Empties the boundaries kept between reprices, so the next one solves every
+/// boundary it needs: a full reprice, as a benchmark of one must be.
+#[no_mangle]
+pub extern "C" fn pc_grid_cache_clear() {
+    TABLES.with(|t| t.borrow_mut().clear());
 }
 
 /// Clears the book. Call before adding legs.
@@ -462,7 +472,7 @@ pub extern "C" fn pc_grid_reprice(
             return -1;
         }
         let schedule = if GRID_DIVIDENDS.with(|g| g.get()) { DIVIDENDS.with(|d| d.borrow().clone()) } else { Vec::new() };
-        let result = grid::reprice_grid_with_dividends(&book, &market, &spec, &GuardConfig::default(), &schedule);
+        let result = TABLES.with(|t| grid::reprice_grid_reusing(&book, &market, &spec, &GuardConfig::default(), &schedule, &mut t.borrow_mut()));
 
         SPOT_AXIS.with(|axis| {
             *axis.borrow_mut() = spec.spot_shocks.iter().map(|s| market.spot * s).collect();
@@ -495,6 +505,7 @@ pub extern "C" fn pc_grid_reprice(
                 result.guard.tolerance,
                 result.guard.escalated_cells as f64,
                 result.repricings as f64,
+                result.boundary_solves as f64,
             ];
         });
 
@@ -536,7 +547,8 @@ pub extern "C" fn pc_grid_axis_len(which: i32) -> i32 {
 }
 
 /// Guard figures by index: 0 outcome, 1 max error, 2 tolerance,
-/// 3 escalated cells, 4 total repricings.
+/// 3 escalated cells, 4 total repricings, 5 boundaries solved by this reprice
+/// (the rest were kept from an earlier one).
 #[no_mangle]
 pub extern "C" fn pc_guard_value(which: i32) -> f64 {
     REPORT.with(|report| {

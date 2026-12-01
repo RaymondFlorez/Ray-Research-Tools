@@ -139,7 +139,11 @@ describe('the boundary is crossed once', () => {
     // tiering-up in the engine, which is not what the budget is about.
     grid.reprice(book, market, spec);
 
-    const runs = Array.from({ length: 20 }, () => grid.reprice(book, market, spec).elapsedMs);
+    // A full reprice each time: the module keeps boundaries between calls.
+    const runs = Array.from({ length: 20 }, () => {
+      grid.clearBoundaries();
+      return grid.reprice(book, market, spec).elapsedMs;
+    });
     runs.sort((a, b) => a - b);
     const p95 = runs[Math.min(runs.length - 1, Math.floor(runs.length * 0.95))] as number;
     expect(p95).toBeLessThan(90);
@@ -161,7 +165,10 @@ describe('the boundary is crossed once', () => {
     const p95 = (quality: Quality): number => {
       const spec2 = { ...spec, quality };
       grid.reprice(allAmerican, market, spec2);
-      const runs = Array.from({ length: 8 }, () => grid.reprice(allAmerican, market, spec2).elapsedMs);
+      const runs = Array.from({ length: 8 }, () => {
+        grid.clearBoundaries();
+        return grid.reprice(allAmerican, market, spec2).elapsedMs;
+      });
       runs.sort((a, b) => a - b);
       return runs[7] as number;
     };
@@ -175,6 +182,31 @@ describe('the boundary is crossed once', () => {
     // not, on this book, and that is why the lever exists.
     expect(draft).toBeLessThan(90);
     expect(standard).toBeGreaterThan(draft);
+  });
+
+  // The interaction that happens most: the underlier ticks and nothing else
+  // moves. The boundaries do not depend on the spot, so the module's kept ones
+  // serve, and the reprice solves none. Timed and reported apart from a full
+  // reprice, which it is not.
+  it('reprices on a spot tick without solving a boundary, and to the same cells', () => {
+    const allAmerican = bigBook(40, 'american');
+    grid.clearBoundaries();
+    const cold = grid.reprice(allAmerican, market, spec);
+    expect(cold.guard.boundarySolves).toBeGreaterThan(0);
+    const ticks = Array.from({ length: 20 }, (_, i) => {
+      const moved = { ...market, spot: market.spot * (1 + (i - 10) * 0.0007) };
+      const warm = grid.reprice(allAmerican, moved, spec);
+      expect(warm.guard.boundarySolves).toBe(0);
+      if (i % 7 === 0) {
+        const values = warm.cells.map((c) => c.value);
+        grid.clearBoundaries();
+        expect(grid.reprice(allAmerican, moved, spec).cells.map((c) => c.value)).toEqual(values);
+        grid.reprice(allAmerican, moved, spec); // keep the cache warm again
+      }
+      return warm.elapsedMs;
+    });
+    ticks.sort((a, b) => a - b);
+    console.log(`  40 American legs, spot tick, boundaries kept: p50 ${(ticks[10] as number).toFixed(1)}ms, full reprice ${cold.elapsedMs.toFixed(1)}ms`);
   });
 
   it('says on the badge that a draft grid was never checked', () => {

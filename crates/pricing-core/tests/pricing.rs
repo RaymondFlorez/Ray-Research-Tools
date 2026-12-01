@@ -2426,3 +2426,63 @@ mod adjoint_tests {
         assert!(rho_gap > 0.0 && (rho_gap / per_unit_rate - 1.0).abs() < 0.15, "rho gap {rho_gap}, premium per unit rate {per_unit_rate}");
     }
 }
+
+/// A reprice through a kept `TableCache` is the reprice without one, to the
+/// bit, across a session that moves the spot, the decay, the quality and the
+/// market, through an escalating guard, and through the cache emptying at its
+/// capacity; and a reprice after only the spot moved solves no boundary.
+#[test]
+fn a_kept_table_cache_changes_how_much_is_solved_and_nothing_else() {
+    use pricing_core::grid::{Quality, TableCache};
+    let book: Vec<Leg> = (0..12)
+        .map(|i| Leg {
+            strike: 85.0 + i as f64 * 2.5,
+            time: 0.1 + (i % 4) as f64 * 0.3,
+            kind: if i % 2 == 0 { OptionType::Call } else { OptionType::Put },
+            style: if i % 5 == 4 { Style::European } else { Style::American },
+            quantity: if i % 3 == 0 { -10.0 } else { 5.0 },
+            multiplier: 100.0,
+            vol: 0.2 + (i % 3) as f64 * 0.05,
+        })
+        .collect();
+    let tight = GuardConfig { tolerance_ticks: 0.01, tolerance_bps_of_notional: 0.01, ..GuardConfig::default() };
+    let bits = |r: &grid::GridResult| -> Vec<u64> {
+        r.cells.iter().flat_map(|c| [c.value, c.delta, c.gamma, c.vega, c.theta, c.exact as u8 as f64]).map(f64::to_bits).collect()
+    };
+    for capacity in [2_048, 7] {
+        let mut tables = TableCache::with_capacity(capacity);
+        let mut steps = Vec::new();
+        for &(spot, decay, quality, dividend, config) in &[
+            (100.0, 0.0, Quality::Standard, 0.015, GuardConfig::default()),
+            (100.7, 0.0, Quality::Standard, 0.015, GuardConfig::default()),
+            (99.2, 0.0, Quality::Standard, 0.015, tight),
+            (99.2, 5.0, Quality::Standard, 0.015, GuardConfig::default()),
+            (101.0, 5.0, Quality::Draft, 0.015, GuardConfig::default()),
+            (101.0, 5.0, Quality::Standard, 0.03, GuardConfig::default()),
+            (100.0, 0.0, Quality::Standard, 0.015, GuardConfig::default()),
+        ] {
+            let market = Market { spot, rate: 0.04, dividend };
+            let mut spec = GridSpec::linear(9, 0.2, 5, 0.1);
+            spec.time_decay_days = decay;
+            spec.quality = quality;
+            let kept = grid::reprice_grid_reusing(&book, &market, &spec, &config, &[], &mut tables);
+            let fresh = grid::reprice_grid(&book, &market, &spec, &config);
+            assert_eq!(bits(&kept), bits(&fresh), "spot {spot}, decay {decay}, {quality:?}, capacity {capacity}");
+            assert_eq!(kept.guard.outcome, fresh.guard.outcome);
+            assert_eq!(kept.repricings, fresh.repricings);
+            steps.push((kept.boundary_solves, fresh.boundary_solves));
+        }
+        if capacity == 2_048 {
+            // The first reprice solves what a fresh one does; a spot tick solves nothing.
+            assert_eq!(steps[0].0, steps[0].1);
+            assert!(steps[0].0 > 0);
+            assert_eq!(steps[1].0, 0, "a spot tick re-solved boundaries");
+            // Back to the first market: everything was kept.
+            assert_eq!(steps[6].0, 0);
+            // A changed decay or quality is a different boundary.
+            assert!(steps[3].0 > 0 && steps[4].0 > 0);
+        } else {
+            assert!(tables.len() <= 7);
+        }
+    }
+}
