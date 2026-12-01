@@ -20,7 +20,7 @@
  * bounds the rounds and keeps every round's findings.
  */
 
-import type { Blackboard, Fact } from './blackboard.js';
+import type { Blackboard, Fact, PlanStep } from './blackboard.js';
 import type { AgentFn, JoinSpec } from './coordinator.js';
 import { findNumerals } from './numeric.js';
 import type { CellReading, Correction, Finding, Handle, Narrative } from './reconciler.js';
@@ -59,8 +59,13 @@ export function readCitations(draft: string): Narrative {
 
 export interface ModelScribeOptions {
   complete: Complete;
-  /** The facts the answer may use. Everything else on the board is left out of the prompt. */
-  factIds: readonly string[];
+  /**
+   * The facts the answer may use; everything else on the board is left out of
+   * the prompt. `'from-dependencies'` takes every fact the step's own
+   * dependencies asserted, which is what a plan a model wrote needs: its step
+   * ids, and so its facts' ids, are not known until it is written.
+   */
+  factIds: readonly string[] | 'from-dependencies';
   /** The live cell readings the join checks against: the canvas's, not the board's. */
   cells: () => readonly CellReading[];
   /** The texts behind any `document` facts, so the join can re-read the cited spans. */
@@ -97,9 +102,18 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
   let question = '';
   let given = '';
   const drafts: string[] = [];
-  const facts = (board: Blackboard): Fact[] => {
+  let ids: readonly string[] = options.factIds === 'from-dependencies' ? [] : options.factIds;
+  const facts = (board: Blackboard, step: PlanStep): Fact[] => {
+    if (options.factIds === 'from-dependencies') {
+      const mine = board
+        .facts()
+        .filter((f) => !f.retracted && f.value !== undefined && step.dependsOn.some((d) => f.id.startsWith(`${d}:`)));
+      if (mine.length === 0) throw new Error(`none of ${step.dependsOn.join(', ') || 'its (no) dependencies'} put a value on the board to answer from`);
+      ids = mine.map((f) => f.id);
+      return mine;
+    }
     const out: Fact[] = [];
-    for (const id of options.factIds) {
+    for (const id of ids) {
       const f = board.fact(id);
       if (!f || f.retracted || !f.value) throw new Error(`the answer needs ${id}, which is not on the board`);
       out.push(f);
@@ -107,20 +121,20 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
     return out;
   };
   const write = async (prompt: string): Promise<Narrative> => {
-    const draft = (await options.complete(system(options.factIds), prompt)).trim();
+    const draft = (await options.complete(system(ids), prompt)).trim();
     drafts.push(draft);
     return readCitations(draft);
   };
   // A draft that cites none of the facts it was given has claimed nothing, and
   // the reconciler would pass it for that reason: an empty answer is not a
   // checked one.
-  const answers = (n: Narrative): boolean => n.handles.some((h) => options.factIds.includes(h.factId));
-  const agent: AgentFn = async ({ board }) => {
+  const answers = (n: Narrative): boolean => n.handles.some((h) => ids.includes(h.factId));
+  const agent: AgentFn = async ({ board, step }) => {
     question = board.snapshot().question;
-    given = facts(board).map(describe).join('\n');
+    given = facts(board, step).map(describe).join('\n');
     current = await write(`Question: ${question}\n\nFacts:\n${given}`);
     if (!answers(current)) failed = true;
-    if (failed) throw new Error(`the draft cites none of ${options.factIds.join(', ')}: ${JSON.stringify(drafts.at(-1))}`);
+    if (failed) throw new Error(`the draft cites none of ${ids.join(', ')}: ${JSON.stringify(drafts.at(-1))}`);
     return { note: `drafted ${current.text.length} characters citing ${current.handles.length} fact(s)` };
   };
   const join: JoinSpec = {

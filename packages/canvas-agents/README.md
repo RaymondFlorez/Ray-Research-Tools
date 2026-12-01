@@ -465,6 +465,48 @@ attempted and does not pass. And the Scribe's example citation was a fixed
 `[sleeve:pnl]`, which Phi-3 copied onto the release's figures as `[total:pnl]`;
 the example now names the run's own ids.
 
+## A model's plan, bound to the agents and run
+
+`bindPlan` (`src/bind.ts`) matches each step of a plan to the one capability
+that serves its kind, role and task class. A capability is an agent the canvas
+has already configured — the data plane read of the keys in scope, the sleeve
+repricer, the document reader, the Scribe — because a model writing a plan
+cannot know which keys to read or which book to price. A step nothing serves is
+named and the plan does not run; a step two capabilities serve is refused, not
+guessed. Nothing about a step is rewritten to fit. The Scribe answers from what
+its own dependencies asserted (`factIds: 'from-dependencies'`), since a model's
+plan names its own step ids.
+
+`scripts/execute-live.mjs` with `PLANNER_MODEL` has a local model plan the bond
+question through the gateway, pinned; the plan is read, shown with its approval
+reason, approved by the operator running the script (the approval says so),
+bound, and run on the real agents. Measured 1 December 2026:
+
+| Planner | Plan | Run |
+|---|---|---|
+| Qwen2.5-1.5B | retrieval by retriever, then compute by quant; both bound | ran in 2 waves, 28ms, on the real curve; the plan had no Scribe step, so no answer |
+| Phi-3-mini | retrieval, compute, then reasoning by the Scribe (`synthesis.final`); all three bound | ran end to end; the answer cited the shocked value and the P&L correctly and restated the question's "50" uncited, so the join failed after three drafts |
+| SmolLM2-1.7B | not JSON | — |
+
+Asked to plan against the whole vocabulary, as `plan-live.mjs` asks, no plan
+bound: Phi-3 gave retrieval steps a model task class (`ink.semantic`), asked
+for code generation where a compute step was needed, and handed compute to the
+Scribe. The live script's planner is now told the roster (`describeRoster`),
+each capability with the kind, role and task class a step needs to bind to it;
+binding is no looser for it. Two more of the reader's refusals turned out to be
+the reader's, not the models': Phi-3 wrote `"taskClass": null`, and then `""`,
+on steps that call no model, which is JSON for an empty field and now reads as
+absent; Qwen's `"none"` is a word, and is still refused. The template that
+showed `taskClass` on every step was what invited all three, and the live
+script's template now shows it only on reasoning steps.
+
+One observation about pinning, not yet explained: Phi-3's first planning answer
+of the day was a complete four-step plan, and the same pinned request (temperature
+0, seed 1) sent three more times back to back gave a different answer, the same
+each time. The first had followed other traffic to that llama.cpp server; its
+prompt cache changing how the prompt is evaluated is a plausible cause, not a
+measured one.
+
 ## What is not here
 
 - No measure of whether a plan is good. `readPlan` checks that a plan can

@@ -18,6 +18,13 @@
  * seed 1), and the join reconciles every number it wrote against the cells
  * the pricer computed, handing mistakes back for at most two rewrites.
  *
+ * With PLANNER_MODEL set too, the plan is not this script's: that model writes
+ * it through the gateway (pinned), `readPlan` reads it, it is shown with its
+ * approval reason and approved by the operator running the script, and
+ * `bindPlan` matches each step to the agents here — the data plane read, the
+ * curve repricer, the Scribe — refusing to run a plan with a step nothing
+ * serves.
+ *
  * Needs Go, network access to home.treasury.gov, `npm run build`, and the WASM
  * build (`cargo build --release --target wasm32-unknown-unknown` in
  * crates/pricing-core).
@@ -31,7 +38,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const dist = (p) => import(join(ROOT, `packages/${p}/dist/index.js`));
-const { Blackboard, curveShockAgent, modelScribe, parInstruments, plan, retrievalAgent, run, scope, toPlanSteps } = await dist('canvas-agents');
+const { AGENT_ROLES, approve, bindPlan, Blackboard, describeRoster, curveShockAgent, modelScribe, parInstruments, plan, readPlan, retrievalAgent, run, scope, STEP_KINDS, TASK_CLASSES, toPlanSteps } = await dist('canvas-agents');
 const { RemotePointInTime, remoteSource } = await dist('canvas-data');
 const { BondAnalytics, CurveEngine, instantiatePricing } = await dist('canvas-pricing');
 
@@ -53,6 +60,11 @@ const bond = (id, years, coupon, face) => ({
 });
 // SYNTHETIC positions: $10mm of a 2y 4%, $5mm of a 5y 4.25%, $5mm of a 10y 4.5%.
 const SLEEVE = [bond('2y-4', 2, 4, 10_000_000), bond('5y-4.25', 5, 4.25, 5_000_000), bond('10y-4.5', 10, 4.5, 5_000_000)];
+
+/** Ends the run early, having said why. */
+class Stop extends Error {}
+// A fact by what it is, whatever step the plan named: a model's plan picks its own ids.
+const find = (board, suffix) => board.facts().find((f) => f.id.endsWith(`:${suffix}`));
 
 const work = await mkdtemp(join(tmpdir(), 'execute-'));
 const go = (pkg, out) => execFileSync('go', ['build', '-o', join(work, out), pkg], { cwd: join(ROOT, 'services/dataplane'), stdio: 'inherit' });
@@ -92,34 +104,82 @@ try {
     // The sleeve is positions, so only a self-hosted model may read it; the gateway enforces that too.
     const complete = async (system, user) =>
       (await client.chat({ provider: route.provider, model: route.model, system, messages: [{ role: 'user', text: user }], maxTokens: 200, dataClass: 'positions', purpose: 'synthesis.final', pinned: { seed: 1 } })).text;
-    scribe = modelScribe({ complete, factIds: ['sleeve:pnl', 'sleeve:shock', 'sleeve:base'], cells: () => cells });
+    scribe = modelScribe({ complete, factIds: process.env.PLANNER_MODEL ? 'from-dependencies' : ['sleeve:pnl', 'sleeve:shock', 'sleeve:base'], cells: () => cells });
   }
 
   const question = 'What does a 50bp rise in rates do to the bond sleeve?';
-  const compiled = plan({
-    scope: scope({ question, resolve: () => [] }),
-    author: { kind: 'analyst', user: 'pm' },
-    steps: [
-      { id: 'rates', kind: 'retrieval', agent: 'retriever', description: 'read the Treasury par curve as of now', dependsOn: [], estimatedCents: 0, estimatedMs: 100 },
-      { id: 'sleeve', kind: 'compute', agent: 'simulator', description: 'bootstrap the curve and reprice the sleeve under +50bp', dependsOn: ['rates'], estimatedCents: 0, estimatedMs: 100 },
-      ...(scribe ? [{ id: 'answer', kind: 'reasoning', agent: 'scribe', taskClass: 'synthesis.final', description: 'write the answer', dependsOn: ['sleeve'], estimatedCents: 0, estimatedMs: 5_000 }] : []),
-    ],
-  });
-  const board = new Blackboard('execute-live', question, 10);
-  board.setPlan(toPlanSteps(compiled));
-  const started = performance.now();
-  const result = await run({
-    board,
-    agents: {
+  const PLANNER = process.env.PLANNER_MODEL;
+  let compiled;
+  let agents;
+  if (PLANNER) {
+    if (!GATEWAY) throw new Error('PLANNER_MODEL needs GATEWAY_URL');
+    const { GatewayClient } = await dist('canvas-router');
+    const { ROUTES } = await import(join(ROOT, 'packages/canvas-router/scripts/live-fixtures.mjs'));
+    const route = ROUTES[PLANNER];
+    if (!route) throw new Error(`no route for ${PLANNER}`);
+    const roster = [
+      { name: 'the data plane read of the Treasury curve', kinds: ['retrieval'], agents: ['retriever'], make: () => retrievalAgent({ source, knowledgeTime, keys: POINTS.map((p) => ({ key: p.key, unit: 'pct' })) }) },
+      { name: 'the bond sleeve repriced under +50bp', kinds: ['compute'], agents: ['quant', 'simulator'], make: () => curveShockAgent({ curves, points: POINTS, book: SLEEVE, shock: { shape: 'parallel', bps: 50 }, cells }) },
+      ...(scribe ? [{ name: 'the Scribe', kinds: ['reasoning'], agents: ['scribe'], taskClasses: ['synthesis.final'], make: () => scribe.agent }] : []),
+    ];
+    // plan-live.mjs's instructions, with taskClass shown only where it belongs
+    // (a template with it on every step had models fill it in with "none", null
+    // or ""), and the agents this canvas can run, so the plan is asked for in
+    // terms of them; PLAN_WITHOUT_ROSTER=1 leaves the agents out.
+    const PLAN_SYSTEM = [
+      'You plan research for a financial analyst. Break the question into steps and reply with JSON only:',
+      '{"steps": [{"id": "...", "kind": "...", "agent": "...", "description": "...", "dependsOn": ["..."]}]}',
+      `kind is one of: ${STEP_KINDS.join(', ')}.`,
+      `agent is one of: ${AGENT_ROLES.join(', ')}.`,
+      `A reasoning step also has "taskClass", one of: ${TASK_CLASSES.join(', ')}. Other steps have no taskClass key.`,
+      'id is short, lower case. dependsOn lists the ids of earlier steps whose output this step needs.',
+      ...(process.env.PLAN_WITHOUT_ROSTER ? [] : ['These are the only agents that can run a step; plan with them, each step matching one exactly:', describeRoster(roster)]),
+    ].join('\n');
+    const client = new GatewayClient({ baseUrl: GATEWAY, user: 'pm' });
+    const reply = await client.chat({ provider: route.provider, model: route.model, system: PLAN_SYSTEM, messages: [{ role: 'user', text: question }], maxTokens: 900, dataClass: 'positions', purpose: 'plan.decompose', pinned: { seed: 1 } });
+    const read = readPlan(reply.text, { estimate: () => ({ cents: 0, ms: 100 }) });
+    console.log(`\nthe plan, by ${PLANNER} through the gateway (pinned):`);
+    if (read.problems.length > 0) {
+      console.log(`  not runnable: ${read.problems.join('; ')}\n  ${JSON.stringify(reply.text.slice(0, 300))}`);
+      process.exitCode = 1;
+      throw new Stop();
+    }
+    for (const st of read.steps) console.log(`  ${st.id} [${st.kind}/${st.agent}${st.taskClass ? `/${st.taskClass}` : ''}] <- ${st.dependsOn.join(',') || '-'}  ${st.description}`);
+    const shown = plan({ scope: scope({ question, resolve: () => [] }), author: { kind: 'model', model: PLANNER }, steps: read.steps });
+    console.log(`  shown before it runs: ${shown.approvalReason}`);
+    compiled = approve(shown, { user: 'pm (the operator running this script)', at: new Date().toISOString() });
+    const binding = bindPlan(compiled.steps, roster);
+    for (const b of binding.bound) console.log(`  bound ${b.stepId} -> ${b.capability}`);
+    for (const u of binding.unbound) console.log(`  UNBOUND ${u.stepId}: ${u.reason}`);
+    if (binding.unbound.length > 0) {
+      console.log('  the plan cannot run until each step has an agent');
+      process.exitCode = 1;
+      throw new Stop();
+    }
+    agents = binding.agents;
+  } else {
+    compiled = plan({
+      scope: scope({ question, resolve: () => [] }),
+      author: { kind: 'analyst', user: 'pm' },
+      steps: [
+        { id: 'rates', kind: 'retrieval', agent: 'retriever', description: 'read the Treasury par curve as of now', dependsOn: [], estimatedCents: 0, estimatedMs: 100 },
+        { id: 'sleeve', kind: 'compute', agent: 'simulator', description: 'bootstrap the curve and reprice the sleeve under +50bp', dependsOn: ['rates'], estimatedCents: 0, estimatedMs: 100 },
+        ...(scribe ? [{ id: 'answer', kind: 'reasoning', agent: 'scribe', taskClass: 'synthesis.final', description: 'write the answer', dependsOn: ['sleeve'], estimatedCents: 0, estimatedMs: 5_000 }] : []),
+      ],
+    });
+    agents = {
       rates: retrievalAgent({ source, knowledgeTime, keys: POINTS.map((p) => ({ key: p.key, unit: 'pct' })) }),
       sleeve: curveShockAgent({ curves, points: POINTS, book: SLEEVE, shock: { shape: 'parallel', bps: 50 }, cells }),
       ...(scribe ? { answer: scribe.agent } : {}),
-    },
-    ...(scribe ? { join: scribe.join } : {}),
-  });
+    };
+  }
+  const board = new Blackboard('execute-live', question, 10);
+  board.setPlan(toPlanSteps(compiled));
+  const started = performance.now();
+  const result = await run({ board, agents, ...(scribe ? { join: scribe.join } : {}) });
   const ms = performance.now() - started;
 
-  console.log(`\n${question}\nplan by ${compiled.author.user}, ${compiled.steps.length} steps; ran in ${result.waves} waves, ${ms.toFixed(0)}ms`);
+  console.log(`\n${question}\nplan by ${compiled.author.kind === 'model' ? compiled.author.model : compiled.author.user}, ${compiled.steps.length} steps; ran in ${result.waves} waves, ${ms.toFixed(0)}ms`);
   for (const s of board.steps()) console.log(`  ${s.id.padEnd(7)} ${s.status.padEnd(7)} ${s.note ?? ''}`);
   if (result.failed.length > 0 || result.skipped.length > 0) process.exitCode = 1;
   if (scribe) {
@@ -128,30 +188,32 @@ try {
     for (const [i, round] of (result.join?.rounds ?? []).entries()) {
       console.log(`  join round ${i + 1}: ${round.length === 0 ? 'every number traces to its cell' : round.map((f) => `${f.kind}: ${f.message}`).join('; ')}`);
     }
-    console.log(`  join ${result.join?.ok ? 'passed' : 'FAILED'} after ${result.join?.attempts ?? 0} attempt(s)`);
+    console.log(result.join?.attempts === 0 ? '  join not attempted: no answer was written (the plan had no Scribe step, or it failed)' : `  join ${result.join?.ok ? 'passed' : 'FAILED'} after ${result.join?.attempts ?? 0} attempt(s)`);
     if (result.join && !result.join.ok) process.exitCode = 1;
   }
   console.log('\nread from the data plane (real, US Treasury daily par yield curve):');
   for (const p of POINTS) {
-    const f = board.fact(`rates:${p.key}`);
+    const f = find(board, p.key);
     if (f) console.log(`  ${p.key.padEnd(12)} ${f.value.number.toFixed(2)}%  for ${f.value.asof}`);
   }
   const usd = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  const base = board.fact('sleeve:base');
-  const pnl = board.fact('sleeve:pnl');
+  const base = find(board, 'base');
+  const pnl = find(board, 'pnl');
   if (base && pnl) {
     console.log('\nthe SYNTHETIC sleeve: $10mm 2y 4%, $5mm 5y 4.25%, $5mm 10y 4.5%');
     console.log(`  on the curve     $${usd(base.value.number)}`);
-    console.log(`  under +50bp      $${usd(board.fact('sleeve:shocked').value.number)}`);
+    console.log(`  under +50bp      $${usd(find(board, 'shocked').value.number)}`);
     console.log(`  P&L              $${usd(pnl.value.number)}  (derived: ${pnl.derivation.operands.join(' - ')})`);
     const bonds = new BondAnalytics(exportsReady, curves);
-    const curve = curves.bootstrap(parInstruments(POINTS.map((p) => ({ years: p.years, pct: board.fact(`rates:${p.key}`).value.number }))));
+    const curve = curves.bootstrap(parInstruments(POINTS.map((p) => ({ years: p.years, pct: find(board, p.key).value.number }))));
     const dv01 = SLEEVE.reduce((t, b) => {
       const price = b.flows.reduce((v, [time, cf]) => v + cf * curve.discount(time), 0);
       return t + b.quantity * bonds.yieldMetrics(b.flows, price).dv01;
     }, 0);
     console.log(`  against -DV01 x 50, from yield: ${(pnl.value.number / (-dv01 * 50)).toFixed(4)} of it`);
   }
+} catch (e) {
+  if (!(e instanceof Stop)) throw e;
 } finally {
   dataplane.kill();
 }

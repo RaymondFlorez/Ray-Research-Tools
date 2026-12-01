@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { bindPlan, type Capability } from '../src/bind.js';
+import { Blackboard } from '../src/blackboard.js';
+import { run } from '../src/coordinator.js';
+import { readPlan } from '../src/planReader.js';
+import { approve, plan, scope, toPlanSteps } from '../src/query.js';
+import { modelScribe } from '../src/scribe.js';
+
+const estimate = () => ({ cents: 0, ms: 100 });
+
+// Capabilities that record what they were asked to do, standing in for the
+// real agents, which canvas-integration runs.
+const made: string[] = [];
+const fact = (name: string, value: number): Capability['make'] => (step) => ({ board }) => {
+  made.push(`${name}:${step.id}`);
+  board.assert({ id: `${step.id}:${name}`, claim: name, value: { number: value, unit: 'usd', asof: '2026-11-30' }, provenance: { kind: 'cell', nodeId: `${step.id}/n`, cacheKey: 'k', port: name }, confidence: 1, assertedBy: step.agent });
+  return {};
+};
+const ROSTER: Capability[] = [
+  { name: 'the data plane read', kinds: ['retrieval'], agents: ['retriever'], make: fact('curve', 4.5) },
+  { name: 'the sleeve repricer', kinds: ['compute'], agents: ['quant', 'simulator'], make: fact('pnl', -396_655) },
+  { name: 'the document reader', kinds: ['reasoning'], agents: ['extractor'], taskClasses: ['doc.extract', 'doc.deep_read'], make: fact('read', 261) },
+];
+
+const modelPlan = (steps: unknown[]) => readPlan(JSON.stringify({ steps }), { estimate });
+
+describe('binding a model\'s plan to the agents that run it', () => {
+  it('gives each step the one capability that serves its kind, role and task class', () => {
+    const read = modelPlan([
+      { id: '1', kind: 'retrieval', agent: 'retriever', description: 'get the curve', dependsOn: [] },
+      { id: '2', kind: 'compute', agent: 'simulator', description: 'shock the sleeve', dependsOn: ['1'] },
+      { id: '3', kind: 'reasoning', agent: 'extractor', taskClass: 'doc.extract', description: 'read the release', dependsOn: [] },
+    ]);
+    const b = bindPlan(read.steps, ROSTER);
+    expect(b.unbound).toEqual([]);
+    expect(b.bound).toEqual([
+      { stepId: '1', capability: 'the data plane read' },
+      { stepId: '2', capability: 'the sleeve repricer' },
+      { stepId: '3', capability: 'the document reader' },
+    ]);
+    expect(Object.keys(b.agents)).toEqual(['1', '2', '3']);
+  });
+
+  it('names a step nothing serves, and does not bend it to fit', () => {
+    const read = modelPlan([
+      // A retrieval the quant does is not the data plane read, however close.
+      { id: 'fetch', kind: 'retrieval', agent: 'quant', description: 'pull the curve', dependsOn: [] },
+      // The reader serves doc.extract; a summary is a different model call.
+      { id: 'sum', kind: 'reasoning', agent: 'extractor', taskClass: 'summarize.bulk', description: 'summarize', dependsOn: [] },
+    ]);
+    const b = bindPlan(read.steps, ROSTER);
+    expect(b.bound).toEqual([]);
+    expect(b.unbound).toEqual([
+      { stepId: 'fetch', reason: 'nothing here does retrieval by quant: "pull the curve"' },
+      { stepId: 'sum', reason: 'nothing here does reasoning by extractor (summarize.bulk): "summarize"' },
+    ]);
+  });
+
+  it('refuses to choose between two capabilities that both serve a step', () => {
+    const read = modelPlan([{ id: 'r', kind: 'retrieval', agent: 'retriever', description: 'get prices', dependsOn: [] }]);
+    const twice = [...ROSTER, { name: 'the vendor feed', kinds: ['retrieval'], agents: ['retriever'], make: fact('x', 1) } satisfies Capability];
+    expect(bindPlan(read.steps, twice).unbound).toEqual([
+      { stepId: 'r', reason: 'retrieval by retriever could be the data plane read or the vendor feed; the analyst chooses' },
+    ]);
+  });
+
+  it('runs once approved, and the Scribe answers from what its own dependencies asserted', async () => {
+    made.length = 0;
+    const read = modelPlan([
+      { id: 'curve', kind: 'retrieval', agent: 'retriever', description: 'get the curve', dependsOn: [] },
+      { id: 'shock', kind: 'compute', agent: 'quant', description: 'reprice under +50bp', dependsOn: ['curve'] },
+      { id: 'write', kind: 'reasoning', agent: 'scribe', taskClass: 'synthesis.final', description: 'answer', dependsOn: ['shock'] },
+    ]);
+    const prompts: string[] = [];
+    const scribe = modelScribe({
+      complete: async (_s, user) => {
+        prompts.push(user);
+        return 'The sleeve moves -$396,655 [shock:pnl].';
+      },
+      factIds: 'from-dependencies',
+      cells: () => [{ nodeId: 'shock/n', cacheKey: 'k', port: 'pnl', label: 'pnl', value: -396_655, unit: 'usd', asof: '2026-11-30' }],
+    });
+    const roster: Capability[] = [...ROSTER, { name: 'the Scribe', kinds: ['reasoning'], agents: ['scribe'], taskClasses: ['synthesis.final'], make: () => scribe.agent }];
+    const b = bindPlan(read.steps, roster);
+    expect(b.unbound).toEqual([]);
+
+    const shown = plan({ scope: scope({ question: 'What does +50bp do to the sleeve?', resolve: () => [] }), author: { kind: 'model', model: 'a model' }, steps: read.steps });
+    const board = new Blackboard('t', shown.question, 10);
+    board.setPlan(toPlanSteps(approve(shown, { user: 'pm', at: '2026-12-01T09:00:00Z' })));
+    const result = await run({ board, agents: b.agents, join: scribe.join });
+    expect(result.completed).toEqual(['curve', 'shock', 'write']);
+    expect(made).toEqual(['curve:curve', 'pnl:shock']);
+    // Only the dependency's fact reached the prompt; the curve is two steps back.
+    expect(prompts[0]).toContain('[shock:pnl]');
+    expect(prompts[0]).not.toContain('curve:curve');
+    expect(result.join?.ok).toBe(true);
+  });
+});

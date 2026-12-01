@@ -137,6 +137,10 @@ Anthropic's API is the other provider host this environment reaches. Measured:
   with a 422 before anything is written or sent, and the listing says `pins: false`. An
   unpinned request sends no sampling parameters anywhere. Whether a server's temperature 0
   is actually reproducible is the server's; see the router's README for what llama.cpp did.
+  Back to back it was, every time it was asked; across other traffic it may not be: on
+  1 December 2026 Phi-3-mini's first answer to a pinned planning request differed from the
+  next three, which agreed with each other (`canvas-agents`' README). Prompt caching in the
+  server is a plausible cause and has not been measured.
 - **Identity is picasso-auth's session token**, as at the data plane, with the same
   `-dev-identity` escape for development, and the same revocation list: a logged-out session
   is refused within five seconds.

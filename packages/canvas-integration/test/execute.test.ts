@@ -15,6 +15,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   approve,
+  bindPlan,
   Blackboard,
   bookGridAgent,
   curveShockAgent,
@@ -130,4 +131,37 @@ describe('a model\'s plan runs on real agents once approved', () => {
     expect(board.fact('book:delta')!.value!.number).toBeCloseTo(expected.delta, 9);
     expect(board.fact(factId('market', 'XYZ.close'))!.provenance).toMatchObject({ kind: 'cell', nodeId: 'market/XYZ.close' });
   });
+
+  // A plan whose step ids the model chose, bound by kind and role to the real
+  // agents: the step ids flow through the facts and the repricer still finds
+  // its inputs among what its own dependency read.
+  it('binds a model\'s plan to the real retriever and repricer by what each step is', async () => {
+    const curves = new CurveEngine(exportsReady);
+    const book = [{ id: 'two', flows: parBond(2, 3.95), quantity: 1_000 }];
+    const read = readPlan(
+      JSON.stringify({ steps: [
+        { id: 'getcurve', kind: 'retrieval', agent: 'retriever', description: 'the par curve', dependsOn: [] },
+        { id: 'shockit', kind: 'compute', agent: 'quant', description: 'reprice under +50bp', dependsOn: ['getcurve'] },
+        { id: 'hedge', kind: 'compute', agent: 'reconciler', description: 'suggest a hedge', dependsOn: ['shockit'] },
+      ] }),
+      { estimate: () => ({ cents: 0, ms: 50 }) },
+    );
+    const roster = [
+      { name: 'the data plane read', kinds: ['retrieval'] as const, agents: ['retriever'] as const, make: () => retrievalAgent({ source, knowledgeTime: KNOWN, keys: CURVE.map(([key]) => ({ key, unit: 'pct' })) }) },
+      { name: 'the sleeve repricer', kinds: ['compute'] as const, agents: ['quant', 'simulator'] as const, make: () => curveShockAgent({ curves, points: CURVE.map(([key, years]) => ({ key, years })), book, shock: { shape: 'parallel', bps: 50 } }) },
+    ];
+    const binding = bindPlan(read.steps, roster);
+    expect(binding.unbound).toEqual([{ stepId: 'hedge', reason: 'nothing here does compute by reconciler: "suggest a hedge"' }]);
+
+    // Without the step nothing serves, it runs on the real agents.
+    const runnable = read.steps.filter((st) => st.id !== 'hedge');
+    const shown = plan({ scope: scope({ question: 'What does +50bp do?', resolve: () => [] }), author: { kind: 'model', model: 'a model' }, steps: runnable });
+    const board = new Blackboard('bound', shown.question, 10);
+    board.setPlan(toPlanSteps(approve(shown, { user: 'pm', at: '2026-12-01T09:00:00Z' })));
+    const result = await run({ board, agents: bindPlan(runnable, roster).agents });
+    expect(result.completed).toEqual(['getcurve', 'shockit']);
+    expect(board.fact('shockit:base')!.value!.number).toBeCloseTo(100_000, 6);
+    expect(board.fact('getcurve:UST.par.2Y')!.provenance).toMatchObject({ kind: 'cell', nodeId: 'getcurve/UST.par.2Y' });
+  });
 });
+

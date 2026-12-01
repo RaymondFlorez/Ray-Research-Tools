@@ -102,7 +102,12 @@ export function readPlan(text: string, options: ReadPlanOptions): PlanReading {
     if (!description) problems.push(`${name}: no description`);
     const dependsOn = Array.isArray(s.dependsOn) ? s.dependsOn : s.dependsOn === undefined ? [] : null;
     if (dependsOn === null || !dependsOn.every((d) => typeof d === 'string')) problems.push(`${name}: dependsOn must be a list of step ids`);
-    const taskClass = s.taskClass as TaskClass | undefined;
+    // JSON's null, or a blank string, is how a field is left empty, and
+    // Phi-3-mini wrote each on the steps that dispatch no model, which is
+    // right; either reads as absent. A word outside the vocabulary — "none" —
+    // is still refused.
+    const blank = s.taskClass === null || (typeof s.taskClass === 'string' && s.taskClass.trim() === '');
+    const taskClass = (blank ? undefined : s.taskClass) as TaskClass | undefined;
     if (taskClass !== undefined && !TASK_CLASSES.includes(taskClass)) {
       problems.push(`${name}: taskClass ${JSON.stringify(s.taskClass)} is not one the router knows`);
     }

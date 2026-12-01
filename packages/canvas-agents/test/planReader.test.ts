@@ -68,4 +68,18 @@ describe('reading a model\'s plan', () => {
     expect(readPlan('I would first look at the transcript.', { estimate }).problems).toEqual(['no plan: the answer has no JSON list of steps']);
     expect(readPlan('{"steps": []}', { estimate }).problems).toEqual(['the plan has no steps']);
   });
+
+  // Phi-3-mini, given the agents a canvas can run, wrote null on the steps that
+  // call no model. That is JSON for "not set", and the step reads as one with
+  // no task class; Qwen's "none" is a word outside the vocabulary and is not.
+  it('reads a null task class as none given, and still refuses a made-up one', () => {
+    const nulls = readPlan(reply([{ id: 'r', kind: 'retrieval', agent: 'retriever', taskClass: null, description: 'read', dependsOn: [] }]), { estimate });
+    expect(nulls.problems).toEqual([]);
+    expect(nulls.steps[0]?.taskClass).toBeUndefined();
+    const blank = readPlan(reply([{ id: 'r', kind: 'retrieval', agent: 'retriever', taskClass: ' ', description: 'read', dependsOn: [] }]), { estimate });
+    expect(blank.problems).toEqual([]);
+    const word = readPlan(reply([{ id: 'r', kind: 'retrieval', agent: 'retriever', taskClass: 'none', description: 'read', dependsOn: [] }]), { estimate });
+    expect(word.problems).toEqual(['step 1 (r): taskClass "none" is not one the router knows']);
+  });
 });
+
