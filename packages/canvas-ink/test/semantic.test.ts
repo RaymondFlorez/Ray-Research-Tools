@@ -6,6 +6,8 @@ import {
   SchemaViolation,
   accept,
   propose,
+  rawReading,
+  semanticRequest,
   validate,
   type RawReading,
   type ReferenceResolver,
@@ -242,5 +244,22 @@ describe('an accepted scenario', () => {
     const { node } = accept(scenarioProposal, 'n3', 'maya');
     expect(node.kind).toBe('ScenarioNode');
     expect(node.params.shocks).toEqual(['rates:+50bp']);
+  });
+});
+
+describe('asking a model for a reading', () => {
+  it('states the schema validate enforces, and reads an answer through it', () => {
+    const { system, user } = semanticRequest('rectangle', 'NVDA rev growth vs GM, quarterly');
+    for (const kind of ['chart', 'formula', 'scenario', 'note']) expect(system).toContain(`"kind": "${kind}"`);
+    expect(system).toContain('quarterly');
+    expect(user).toBe('Shape: rectangle\nWritten in it: NVDA rev growth vs GM, quarterly');
+    expect(validate(rawReading('Sure! {"kind": "chart", "subject": "NVDA", "metrics": ["revenue growth", "gross margin"], "frequency": "quarterly"}'))).toEqual({
+      kind: 'chart', subject: 'NVDA', metrics: ['revenue growth', 'gross margin'], frequency: 'quarterly',
+    });
+  });
+
+  it('turns an answer with no JSON into an empty reading, which validate refuses', () => {
+    expect(rawReading('It looks like a chart of NVDA.')).toEqual({});
+    expect(() => validate(rawReading('It looks like a chart.'))).toThrow(SchemaViolation);
   });
 });

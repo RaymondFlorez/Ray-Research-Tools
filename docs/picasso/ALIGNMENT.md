@@ -69,7 +69,7 @@ and 30 gateway Go tests; on 9 November, 1,845 TypeScript tests; when this file w
 | 3.6 passive mode: halos, ribbon, digest | Built | `canvas-data` anomaly, `canvas-render` wash/ribbon, `canvas-gl` severity, `canvas-agents` digest |
 | 3.7 shape pass and arrow-to-edge | Built | `canvas-ink` recognize, semantic |
 | 3.7 text pass (on-device handwriting recognition) | Infra | Needs a TrOCR-class model under WebNN (Appendix C.1) |
-| 3.7 semantic pass | Partial | Proposal schema and `accept()` gate built; the model is the caller's |
+| 3.7 semantic pass | Built | Proposal schema, the request stated from it (`semanticRequest`) and `accept()` gate in `canvas-ink`; run on real open-weight models through the gateway over 24 labelled sketches (`semantic-live.mjs`): Phi-3-mini read 19 as meant, Qwen2.5-1.5B 11 (every miss the cautious way, as a note or formula), SmolLM2-1.7B 7 (proposing charts for notes). The text it reads is typed, since the text pass is Infra |
 | 3.7 sketch-to-code with Fréchet verification | Built | `canvas-ink` frechet, `sketch-to-code.test.ts` |
 | 3.7 hypothesis builder | Built | `canvas-hypothesis`; `HypothesisLedger` keeps the record and re-resolves on each observation (`hypothesis-ledger.test.ts`); the durable store is Infra (3.9) |
 | 3.8 interaction model (pan momentum, palette, frame, search, time scrub) | Built | `canvas-core` viewport/search/frame, `canvas-data` timescrub |

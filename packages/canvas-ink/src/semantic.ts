@@ -33,6 +33,7 @@
 
 import {
   createNode,
+  firstJson,
   type Frequency,
   type NodeKind,
   type PicassoNode,
@@ -162,6 +163,39 @@ const FREQUENCIES: readonly string[] = [
 
 function isFrequency(value: unknown): boolean {
   return typeof value === 'string' && FREQUENCIES.includes(value);
+}
+
+// ---------------------------------------------------------------------------
+// Asking a model
+// ---------------------------------------------------------------------------
+
+/**
+ * The request for the small model: the schema `validate` enforces, stated as
+ * `validate` enforces it, and the sketch. Kept here, beside the schema, so the
+ * prompt and the check cannot drift apart; the call itself is the caller's
+ * (in Picasso, `services/gateway`), since this package runs no model.
+ */
+export function semanticRequest(shape: ShapeKind, text: string): { system: string; user: string } {
+  const system = [
+    'An analyst sketched a shape on a canvas and wrote in it. Say what the sketch describes.',
+    'Reply with exactly one JSON object, one of these four:',
+    '{"kind": "chart", "subject": "<the instrument>", "metrics": ["<metric>", ...], "frequency": "<optional: one of ' + FREQUENCIES.join(', ') + '>"}',
+    '{"kind": "formula", "expression": "<the formula as written>", "inputs": ["<each input it uses>", ...]}',
+    '{"kind": "scenario", "name": "<a short name>", "shocks": [{"factor": "<what moves>", "magnitude": "<by how much, as written>"}, ...]}',
+    '{"kind": "note", "text": "<the text>"}',
+    'Use the words the analyst wrote. If it is none of chart, formula or scenario, it is a note.',
+  ].join('\n');
+  return { system, user: `Shape: ${shape}\nWritten in it: ${text}` };
+}
+
+/**
+ * The model's answer as a raw reading for `propose`. An answer with no JSON
+ * object in it is an empty reading, which `validate` refuses and `propose`
+ * turns into a note — the same path as any other malformed answer.
+ */
+export function rawReading(answer: string): RawReading {
+  const parsed = firstJson(answer, '{');
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as RawReading) : {};
 }
 
 // ---------------------------------------------------------------------------

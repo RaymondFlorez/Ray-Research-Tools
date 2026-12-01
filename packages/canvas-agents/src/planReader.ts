@@ -19,9 +19,9 @@
  * from the router's own figures instead.
  */
 
+import { firstJson } from '@picasso/canvas-core';
 import type { TaskClass } from '@picasso/canvas-router';
 import { AGENT_ROLES } from './agentNode.js';
-import { firstJson } from './json.js';
 import type { AgentRole } from './blackboard.js';
 import type { PlannedStep, StepKind } from './query.js';
 

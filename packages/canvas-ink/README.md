@@ -24,6 +24,34 @@ package is the two that must never need a model or a network: stroke handling, a
 recognition at 90ms p95, working offline. Handwriting *text* recognition is the layer that
 needs a model, does not need to be fast, and goes to the server. Nothing here imports one.
 
+## The semantic pass, on real models
+
+"Recognized text plus surrounding shapes go to a small open-weight model with a strict
+output schema." The model call is still the caller's — this package imports none — but the
+request and the reading of the answer are here, beside the schema they must match:
+`semanticRequest` states the four kinds exactly as `validate` enforces them, and
+`rawReading` takes the JSON out of an answer (an answer with none becomes an empty reading,
+which `propose` turns into a note, like any other malformed one).
+
+`scripts/semantic-live.mjs` measures it: 24 SYNTHETIC sketches written for the check, six of
+each kind, all drawn as rectangles so the writing alone decides, sent through
+`services/gateway` to the local open-weight models, pinned, and put through `propose`.
+Handwriting recognition is not built, so the writing is given as typed. Measured
+1 December 2026:
+
+| Model | Kind as meant | by kind (chart, formula, scenario, note) | Failed the schema | Chart subject resolved |
+|---|---|---|---|---|
+| Phi-3-mini (3.8B) | 19 of 24 | 5, 6, 2, 6 | 0 | 4 of 6 |
+| Qwen2.5-1.5B | 11 of 24 | 0, 5, 0, 6 | 0 | 0 of 6 |
+| SmolLM2-1.7B | 7 of 24 | 3, 0, 0, 4 | 10 | 3 of 6 |
+
+Which way a model is wrong matters more than how often. Every one of Qwen's misses was a
+note or a formula, and four of Phi-3's five were scenarios read as notes: the cautious
+direction, since a note asserts nothing. SmolLM2 read notes and scenarios as charts, which
+is the direction that proposes something wrong — and the reason nothing materializes
+without `accept`. Phi-3 is the only one of the three worth putting in front of an analyst,
+and it misses most scenarios.
+
 ## Accuracy
 
 The Phase 5 exit criterion is above 92 percent shape accuracy on an internal set. Until
@@ -193,6 +221,10 @@ constant is a guess and wants a real captured set behind it.
 The curve recognizer assumes a linear chart in both axes and a stroke drawn on
 it; a log-tenor axis would need its own `CurveFrame`, which is supported, but no
 chart in this repo draws one, so that path is untested against a renderer.
+
+The semantic pass has been measured on three small local models and 24 sketches written for
+the purpose, as typed text; not on real analysts' handwriting, not on recognized text with
+its errors, and not on a model the size the PRD would put on the server.
 
 Sketch-to-code covers payoff diagrams only. PRD 3.7 also names scribbled
 formulas and hand-drawn causal loops; there is no verifier for either, and no

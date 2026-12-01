@@ -22,3 +22,4 @@ export * from './template.js';
 export * from './search.js';
 export * from './frame.js';
 export * from './tools.js';
+export * from './json.js';

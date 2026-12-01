@@ -27,7 +27,7 @@
 
 import type { Fact } from './blackboard.js';
 import type { AgentFn, AgentOutcome } from './coordinator.js';
-import { firstJson } from './json.js';
+import { firstJson } from '@picasso/canvas-core';
 import { displayTolerance, findNumerals } from './numeric.js';
 import type { Complete } from './scribe.js';
 
