@@ -126,19 +126,21 @@ export class GatewayClient {
     return (await this.call<{ authorizeUrl: string }>('POST', `/v1/accounts/${encodeURIComponent(provider)}/oauth`)).authorizeUrl;
   }
 
-  async chat(request: GatewayChat): Promise<GatewayResponse> {
-    return (await this.call<{ response: GatewayResponse }>('POST', '/v1/chat', request)).response;
+  /** `signal` aborts the request, which is how preempted batch work stops (`InferenceQueue`). */
+  async chat(request: GatewayChat, options: { signal?: AbortSignal } = {}): Promise<GatewayResponse> {
+    return (await this.call<{ response: GatewayResponse }>('POST', '/v1/chat', request, options.signal)).response;
   }
 
   async audit(): Promise<GatewayAuditEntry[]> {
     return (await this.call<{ entries: GatewayAuditEntry[] }>('GET', '/v1/audit')).entries;
   }
 
-  private async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const res = await this.fetcher(`${this.base}${path}`, {
       method,
       headers: { 'X-Picasso-User': this.options.user, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(signal ? { signal } : {}),
     });
     const parsed = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (!res.ok) throw new GatewayError(res.status, parsed.error ?? 'request refused');

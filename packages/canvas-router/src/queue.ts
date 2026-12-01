@@ -26,6 +26,16 @@
  * can get worse while it waits, every time an interactive task arrives; that
  * is what "interactive over batch" means, and the position reported is the
  * true one rather than its place at arrival.
+ *
+ * **Batch work already running is preempted.** The queue admits work; it does
+ * not run it, so the caller tells it what started (`started`, with the
+ * `AbortController` that stops it) and what finished (`finished`). When an
+ * interactive task has to wait for capacity and batch work is running, the
+ * batch task started last is aborted — it has the least done to lose — and
+ * goes back in line where it first stood among the batch work, not behind
+ * everything that arrived since. One batch task per interactive task queued:
+ * the queue does not know how much capacity a task holds, and stopping all of
+ * it to admit one request would trade a wait for a loss.
  */
 
 import { NoEligibleModel, route, type RoutingDecision, type RoutingFeatures, type RouterOptions } from './router.js';
@@ -47,11 +57,29 @@ export type Admission =
       position: number;
       /** The router's refusal on the degraded fleet, kept for the badge's tooltip. */
       reason: string;
+      /** Running batch work stopped to make room, and requeued. */
+      preempted: string[];
     };
 
 interface Waiting {
   task: InferenceTask;
   sequence: number;
+}
+
+interface Running extends Waiting {
+  controller: AbortController;
+  started: number;
+}
+
+/** The reason a preempted task's signal carries. */
+export class Preempted extends Error {
+  constructor(
+    readonly id: string,
+    readonly by: string,
+  ) {
+    super(`batch task ${id} was preempted for interactive task ${by}`);
+    this.name = 'Preempted';
+  }
 }
 
 export class DuplicateTask extends Error {
@@ -63,7 +91,9 @@ export class DuplicateTask extends Error {
 
 export class InferenceQueue {
   #waiting: Waiting[] = [];
+  #running = new Map<string, Running>();
   #sequence = 0;
+  #starts = 0;
 
   /**
    * @param healthy The fleet at full strength — the test of whether a refusal
@@ -76,7 +106,7 @@ export class InferenceQueue {
 
   /** Routes now if the fleet that is up can serve it; otherwise queues or refuses. */
   submit(task: InferenceTask, available: RoutingPolicy): Admission {
-    if (this.#waiting.some((w) => w.task.id === task.id)) throw new DuplicateTask(task.id);
+    if (this.#waiting.some((w) => w.task.id === task.id) || this.#running.has(task.id)) throw new DuplicateTask(task.id);
     try {
       return { kind: 'routed', decision: route(available, task.features, this.options) };
     } catch (error) {
@@ -86,8 +116,42 @@ export class InferenceQueue {
       // because its reasons are the permanent ones.
       route(this.healthy, task.features, this.options);
       this.#waiting.push({ task, sequence: this.#sequence++ });
-      return { kind: 'queued', position: this.position(task.id) as number, reason: error.message };
+      const preempted = task.priority === 'interactive' ? this.#preemptOne(task.id) : [];
+      return { kind: 'queued', position: this.position(task.id) as number, reason: error.message, preempted };
     }
+  }
+
+  /**
+   * Routed work has started. `controller` is what stops it if it is batch work
+   * and an interactive task needs the room; the work should pass its signal to
+   * whatever it calls (`GatewayClient.chat` takes one). A task already waiting
+   * leaves the line when it starts.
+   */
+  started(task: InferenceTask, controller: AbortController): void {
+    if (this.#running.has(task.id)) throw new DuplicateTask(task.id);
+    const waiting = this.#waiting.find((w) => w.task.id === task.id);
+    this.#waiting = this.#waiting.filter((w) => w.task.id !== task.id);
+    this.#running.set(task.id, { task, controller, sequence: waiting?.sequence ?? this.#sequence++, started: this.#starts++ });
+  }
+
+  /** The work finished, or failed; it no longer holds room. True if it was running. */
+  finished(id: string): boolean {
+    return this.#running.delete(id);
+  }
+
+  /** What is running now, oldest start first. */
+  running(): Array<{ id: string; priority: QueuePriority }> {
+    return [...this.#running.values()].sort((a, b) => a.started - b.started).map((r) => ({ id: r.task.id, priority: r.task.priority }));
+  }
+
+  #preemptOne(by: string): string[] {
+    const victim = [...this.#running.values()].filter((r) => r.task.priority === 'batch').sort((a, b) => b.started - a.started)[0];
+    if (!victim) return [];
+    this.#running.delete(victim.task.id);
+    // Back in line where it first stood: its original sequence, not a new one.
+    this.#waiting.push({ task: victim.task, sequence: victim.sequence });
+    victim.controller.abort(new Preempted(victim.task.id, by));
+    return [victim.task.id];
   }
 
   /** The task's place in line, 1-based, or undefined once it has left. */

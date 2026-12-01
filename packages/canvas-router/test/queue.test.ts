@@ -4,6 +4,8 @@ import {
   DuplicateTask,
   InferenceQueue,
   NoEligibleModel,
+  Preempted,
+  GatewayClient,
   type Model,
   type RoutingFeatures,
   type RoutingPolicy,
@@ -102,4 +104,78 @@ describe('InferenceQueue (PRD 7.4 rung 2, 7.3)', () => {
     expect(queue.position('g')).toBeUndefined();
     expect(queue.cancel('g')).toBe(false);
   });
+
+  // PRD 7.3: "batch work ... is preempted". The queue cannot see running work
+  // unless it is told; once it is, an interactive task that has to wait stops
+  // the batch task started last, and that task waits where it first stood.
+  describe('preempting running batch work', () => {
+    const task = (id: string, priority: 'interactive' | 'batch') => ({ id, features: features('quant.codegen'), priority });
+
+    it('aborts the batch task started last when interactive work has to wait, and requeues it in its first place', () => {
+      const queue = new InferenceQueue(DEFAULT_POLICY);
+      // Three batch tasks: two waited in line, then started; one arrived later and waits.
+      queue.submit(task('refresh-1', 'batch'), saturated);
+      queue.submit(task('refresh-2', 'batch'), saturated);
+      queue.submit(task('embed', 'batch'), saturated);
+      const first = new AbortController();
+      const second = new AbortController();
+      queue.started(task('refresh-1', 'batch'), first);
+      queue.started(task('refresh-2', 'batch'), second);
+      expect(queue.positions().map((p) => p.id)).toEqual(['embed']);
+
+      const ask = queue.submit(task('ask', 'interactive'), saturated);
+      expect(ask).toMatchObject({ kind: 'queued', position: 1, preempted: ['refresh-2'] });
+      expect(second.signal.aborted).toBe(true);
+      expect(second.signal.reason).toBeInstanceOf(Preempted);
+      expect((second.signal.reason as Preempted).by).toBe('ask');
+      expect(first.signal.aborted).toBe(false);
+      // refresh-2 was in line before embed arrived, and is again.
+      expect(queue.positions().map((p) => p.id)).toEqual(['ask', 'refresh-2', 'embed']);
+      expect(queue.running()).toEqual([{ id: 'refresh-1', priority: 'batch' }]);
+    });
+
+    it('stops nothing for batch work, for interactive work that routes, or when no batch work runs', () => {
+      const queue = new InferenceQueue(DEFAULT_POLICY);
+      const running = new AbortController();
+      queue.started(task('nightly', 'batch'), running);
+      expect(queue.submit(task('more-batch', 'batch'), saturated)).toMatchObject({ preempted: [] });
+      expect(queue.submit({ id: 'quick', features: features('intent.classify'), priority: 'interactive' }, saturated).kind).toBe('routed');
+      expect(running.signal.aborted).toBe(false);
+
+      const idle = new InferenceQueue(DEFAULT_POLICY);
+      idle.started(task('other-ask', 'interactive'), new AbortController());
+      expect(idle.submit(task('ask', 'interactive'), saturated)).toMatchObject({ preempted: [] });
+    });
+
+    it('forgets finished work, and refuses a task that is already running', () => {
+      const queue = new InferenceQueue(DEFAULT_POLICY);
+      const done = new AbortController();
+      queue.started(task('nightly', 'batch'), done);
+      expect(() => queue.submit(task('nightly', 'batch'), saturated)).toThrow(DuplicateTask);
+      expect(queue.finished('nightly')).toBe(true);
+      expect(queue.submit(task('ask', 'interactive'), saturated)).toMatchObject({ preempted: [] });
+      expect(done.signal.aborted).toBe(false);
+    });
+
+    // The abort has to reach the model call, or preemption only stops the bookkeeping.
+    it('stops the gateway call the batch work is waiting on', async () => {
+      const queue = new InferenceQueue(DEFAULT_POLICY);
+      const controller = new AbortController();
+      let seen: AbortSignal | undefined;
+      const client = new GatewayClient({
+        baseUrl: 'http://gateway.invalid',
+        user: 'pm',
+        fetch: (async (_url: string, init: RequestInit) => {
+          seen = init.signal ?? undefined;
+          return new Promise<Response>((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason)));
+        }) as unknown as typeof fetch,
+      });
+      queue.started(task('nightly', 'batch'), controller);
+      const call = client.chat({ provider: 'p', model: 'm', messages: [{ role: 'user', text: 'x' }], maxTokens: 1, dataClass: 'public', purpose: 'batch.refresh' }, { signal: controller.signal });
+      queue.submit(task('ask', 'interactive'), saturated);
+      await expect(call).rejects.toBeInstanceOf(Preempted);
+      expect(seen?.aborted).toBe(true);
+    });
+  });
 });
+

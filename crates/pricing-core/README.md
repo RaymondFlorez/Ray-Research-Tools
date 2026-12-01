@@ -796,7 +796,12 @@ WASM.
 
 - **The cluster.** "100k paths x 252 steps x 40 assets runs on Ray ... result matrices
   persist to S3": no Ray and no S3. What exists is the per-path arithmetic they would
-  distribute, at 3.3e7 asset-steps a second on one core.
+  distribute, at 3.3e7 asset-steps a second on one core. Nor does it run across this
+  machine's cores: the paths share one random stream and a path's draws vary in number
+  (jumps), so a parallel run that kept today's results to the bit cannot find where its
+  paths start. It would need a stream per path, which changes every Monte Carlo figure
+  quoted here; that is a decision to take with the cluster, not to chase a budget the PRD
+  sets for one.
 - **PRD 7.1's median on the hardest book in a browser, for a full reprice.** Forty American
   legs at Standard reprice from nothing in Chromium at 52–55ms p50, inside the 90ms p95 but
   over the 40ms median. A spot tick, the common case, meets it at 9.2–9.7ms because the

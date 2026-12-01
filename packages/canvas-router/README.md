@@ -235,6 +235,16 @@ task's position gets worse whenever an interactive one arrives, and the number r
 the true one rather than its place at arrival. `drain` releases, in that order, whatever a
 recovering fleet can now serve and keeps the rest.
 
+**Running batch work is preempted** (7.3: batch work "is preempted"). The queue admits work
+and does not run it, so the caller says what started — `started(task, controller)` — and what
+finished. When an interactive task has to wait for capacity, the batch task started last is
+aborted through its `AbortController`, with a `Preempted` reason naming the task it made way
+for, and it waits again in the place it first held among the batch work rather than behind
+everything that arrived since. `GatewayClient.chat` takes the signal, so the abort stops the
+model call itself, not only the bookkeeping (`test/queue.test.ts`). One batch task is stopped
+per interactive task queued: the queue does not know how much capacity a task holds, and
+stopping every batch task to admit one request would trade a wait for lost work.
+
 ## The cascade over real models
 
 `scripts/cascade-live.mjs` runs `doc.extract` on positions data through `services/gateway`:
@@ -321,8 +331,10 @@ test routes put them on Claude.
 
 ## What is not here
 
-- **No preemption of running work.** 7.3 says batch work "is preempted". The queue orders
-  waiting work; nothing here knows what is running, so nothing is stopped mid-flight.
+- **Preemption is cooperative and by count.** Work the caller does not register with
+  `started` cannot be stopped, and work that ignores its signal keeps running. One batch
+  task is stopped per interactive task queued, whatever each holds; nothing measures the
+  capacity a task frees. A preempted task restarts from the beginning when it runs again.
 
 - **Dispatch is the gateway's.** This package calls no model itself. `gateway.ts`
   supplies a `Dispatch` that sends each routed model to `services/gateway` under
