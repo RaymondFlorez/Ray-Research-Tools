@@ -26,6 +26,7 @@ import {
   type CellReading,
   type Correction,
   type Finding,
+  type FindingKind,
   type Narrative,
 } from './reconciler.js';
 
@@ -215,6 +216,35 @@ function cascadeSkips(board: Blackboard, skipped: string[]): void {
  * from somewhere the corrections do not reach — and a runtime that retries
  * silently until it runs out of attempts hides exactly that.
  */
+/**
+ * Whether the Scribe can fix a finding by rewriting its answer.
+ *
+ * A finding about what the answer *says* — a number with no source, a citation
+ * of nothing, a sentence in the wrong unit — is the writer's. One about the
+ * *facts* — a cell that disagrees with its fact, a span that does not bear a
+ * fact out, a conflict nobody resolved — is upstream of the writer, and asking
+ * a model to rewrite until it goes away costs calls and changes nothing. A
+ * record over every kind, so a new kind cannot be added without a decision.
+ */
+export const WRITER_FIXES: Readonly<Record<FindingKind, boolean>> = {
+  unsourced: true,
+  waiver_abuse: true,
+  ambiguous_handle: true,
+  dangling_handle: true,
+  transcription: true,
+  unit_mismatch: true,
+  note_as_data: true,
+  retracted: true,
+  stale_cell: true,
+  unverified_source: false,
+  contested: false,
+  missing_cell: false,
+  cell_mismatch: false,
+  document_mismatch: false,
+  unchecked_document: false,
+  derivation_mismatch: false,
+};
+
 export async function joinAndReconcile(board: Blackboard, spec: JoinSpec): Promise<JoinResult> {
   const maxAttempts = spec.maxAttempts ?? 3;
   const rounds: Finding[][] = [];
@@ -252,10 +282,11 @@ export async function joinAndReconcile(board: Blackboard, spec: JoinSpec): Promi
 
     // A mechanical patch can only replace digits, so without corrections there
     // is nothing for it to do. A Scribe that writes can also drop a number it
-    // had no source for, so it is handed every finding: on a real model the
-    // last thing standing between a draft and a pass was a date it wrote
-    // unprompted, which no correction names.
-    const actionable = spec.rerunScribe ? result.findings.length > 0 : result.corrections.length > 0;
+    // had no source for — on a real model the last thing standing between a
+    // draft and a pass was a date it wrote unprompted, which no correction
+    // names — so it is rerun for any finding a rewrite can fix, and only those.
+    const actionable =
+      result.corrections.length > 0 || (spec.rerunScribe !== undefined && result.findings.some((f) => WRITER_FIXES[f.kind]));
     if (attempt === maxAttempts || !actionable) {
       return { ok: false, attempts: attempt, narrative, findings: result.findings, rounds };
     }

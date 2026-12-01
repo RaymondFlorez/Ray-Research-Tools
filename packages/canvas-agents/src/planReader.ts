@@ -21,6 +21,7 @@
 
 import type { TaskClass } from '@picasso/canvas-router';
 import { AGENT_ROLES } from './agentNode.js';
+import { firstJson } from './json.js';
 import type { AgentRole } from './blackboard.js';
 import type { PlannedStep, StepKind } from './query.js';
 
@@ -56,22 +57,6 @@ export interface ReadPlanOptions {
 // The first version also required lower case and a leading letter, and refused Qwen's
 // "1" and "2", which are perfectly good labels: 22 of the first run's faults were that rule.
 const ID = /^(?=.*\S)[^\u0000-\u001f\u007f]{1,64}$/;
-
-const firstJson = (text: string): unknown => {
-  const start = text.search(/[[{]/);
-  if (start < 0) return undefined;
-  // The widest bracketed span from the first opener: models wrap JSON in prose and fences.
-  for (let end = text.length; end > start; end -= 1) {
-    const ch = text[end - 1];
-    if (ch !== '}' && ch !== ']') continue;
-    try {
-      return JSON.parse(text.slice(start, end));
-    } catch {
-      // try a shorter span
-    }
-  }
-  return undefined;
-};
 
 export function readPlan(text: string, options: ReadPlanOptions): PlanReading {
   const parsed = firstJson(text);

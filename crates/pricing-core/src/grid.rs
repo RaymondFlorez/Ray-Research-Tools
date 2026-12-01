@@ -318,7 +318,11 @@ impl<'a> BoundaryCache<'a> {
 ///
 /// Bounded: past `capacity` tables the cache empties and starts again, which
 /// keeps a long session from growing without limit at the cost of one full
-/// reprice. A table is about 2.3KB.
+/// reprice. A book that needs more tables in one reprice than the capacity
+/// holds (the default 2,048 is 136 American legs across 15 vol levels) empties
+/// it partway through every reprice, so gains nothing from it — and loses
+/// nothing either: the cells are the same, and the solves are the ones it
+/// would have done without a cache. A table is about 2.3KB.
 #[derive(Debug)]
 pub struct TableCache {
     // Shared rather than copied: a table is 2.3KB, and copying it into the map,

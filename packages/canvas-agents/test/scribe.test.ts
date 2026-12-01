@@ -156,3 +156,37 @@ describe('a join with no answer to check', () => {
     expect(board.transcript().some((m) => m.text === 'join not attempted: there is no answer to check')).toBe(true);
   });
 });
+
+describe('what a join asks the Scribe to fix', () => {
+  // A fact whose document span does not bear it out is upstream of the writer;
+  // rewriting the answer cannot fix it, and must not be paid for.
+  it('does not rerun the Scribe for a finding about the facts rather than the answer', async () => {
+    const board = new Blackboard('t', 'q', 100);
+    board.setPlan([{ id: 'scribe', description: 'write', agent: 'scribe', dependsOn: [], budgetCents: 1 }]);
+    board.assert({ id: 'doc:x', claim: 'x', value: { number: 261, unit: 'usd_billions', asof: '2026-09-30' }, provenance: { kind: 'document', docId: 'd', page: 1, charStart: 0, charEnd: 10 }, confidence: 1, assertedBy: 'extractor' });
+    const prompts: string[] = [];
+    const scribe = modelScribe({
+      complete: async (_s, u) => { prompts.push(u); return 'The inflow was 261 [doc:x] billion.'; },
+      factIds: ['doc:x'],
+      cells: () => [],
+      documents: new Map([['d', 'nothing numeric here at all']]),
+    });
+    const result = await run({ board, agents: { scribe: scribe.agent }, join: scribe.join });
+    expect(result.join?.findings.map((f) => f.kind)).toEqual(['document_mismatch']);
+    expect([result.join?.ok, result.join?.attempts]).toEqual([false, 1]);
+    expect(prompts).toHaveLength(1);
+  });
+
+  it('refuses to write a second answer under the first one\'s join', async () => {
+    const board = new Blackboard('t', 'q', 100);
+    board.setPlan([
+      { id: 'a', description: 'write', agent: 'scribe', dependsOn: [], budgetCents: 1 },
+      { id: 'b', description: 'write again', agent: 'scribe', dependsOn: ['a'], budgetCents: 1 },
+    ]);
+    board.assert({ id: 'k:v', claim: 'v', value: { number: 5, unit: 'usd', asof: 'x' }, provenance: { kind: 'cell', nodeId: 'n', cacheKey: 'c' }, confidence: 1, assertedBy: 'quant' });
+    const scribe = modelScribe({ complete: async () => 'It is 5 [k:v].', factIds: ['k:v'], cells: () => [] });
+    const result = await run({ board, agents: { a: scribe.agent, b: scribe.agent } });
+    expect(result.completed).toEqual(['a']);
+    expect(board.step('b')?.note).toContain('each answer needs its own modelScribe');
+  });
+});

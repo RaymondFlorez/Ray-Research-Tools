@@ -27,6 +27,7 @@
 
 import type { Fact } from './blackboard.js';
 import type { AgentFn, AgentOutcome } from './coordinator.js';
+import { firstJson } from './json.js';
 import { displayTolerance, findNumerals } from './numeric.js';
 import type { Complete } from './scribe.js';
 
@@ -99,18 +100,8 @@ export function locateQuote(text: string, quote: string): { start: number; end: 
 }
 
 const firstObject = (text: string): Record<string, unknown> | undefined => {
-  const start = text.indexOf('{');
-  if (start < 0) return undefined;
-  for (let end = text.length; end > start; end -= 1) {
-    if (text[end - 1] !== '}') continue;
-    try {
-      const parsed = JSON.parse(text.slice(start, end)) as unknown;
-      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
-    } catch {
-      // a shorter span
-    }
-  }
-  return undefined;
+  const parsed = firstJson(text, '{');
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
 };
 
 export interface ReadingCheck {

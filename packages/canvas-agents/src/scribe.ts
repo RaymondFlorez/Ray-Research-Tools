@@ -130,6 +130,10 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
   // checked one.
   const answers = (n: Narrative): boolean => n.handles.some((h) => ids.includes(h.factId));
   const agent: AgentFn = async ({ board, step }) => {
+    // One instance holds one answer and the join that checks it. A second step
+    // bound to the same instance would overwrite the first's answer under the
+    // first's join, so it is refused: make one Scribe per answer.
+    if (drafts.length > 0) throw new Error('this Scribe has already written an answer; each answer needs its own modelScribe');
     question = board.snapshot().question;
     given = facts(board, step).map(describe).join('\n');
     current = await write(`Question: ${question}\n\nFacts:\n${given}`);
