@@ -18,6 +18,7 @@ export * from './query.js';
 export * from './planReader.js';
 export * from './workers.js';
 export * from './scribe.js';
+export * from './reader.js';
 export * from './context.js';
 export * from './synthesis.js';
 export * from './evidence.js';

@@ -14,7 +14,14 @@ import (
 	"github.com/raymondflorez/ray-research-tools/services/dataplane/pit"
 )
 
-var tenorHeader = regexp.MustCompile(`^(\d+(?:\.\d+)?) (Mo|Month|Yr|Year)s?$`)
+var tenorHeader = regexp.MustCompile(`(?i)^(\d+(?:\.\d+)?) (Mo|Month|Yr|Year)s?$`)
+
+// otherSeries names the columns Treasury's yearly archive (December 2026 on)
+// carries beside the par curve: bill rates on a bank-discount and a
+// coupon-equivalent basis, and the long-term extrapolation factor. They are
+// other series, skipped by name; a column that is neither one of these nor a
+// tenor is still an error.
+var otherSeries = regexp.MustCompile(`^(\d+ WEEKS (BANK DISCOUNT|COUPON EQUIVALENT)|Extrapolation Factor)$`)
 
 // tenor reads a column header such as "3 Mo" or "10 Yr" into "3M" or "10Y".
 // An unrecognised header is an error: Treasury has added tenors over the
@@ -26,7 +33,7 @@ func tenor(header string) (string, error) {
 		return "", fmt.Errorf("treasury: unrecognised column %q", header)
 	}
 	unit := "Y"
-	if strings.HasPrefix(m[2], "Mo") {
+	if strings.HasPrefix(strings.ToLower(m[2]), "mo") {
 		unit = "M"
 	}
 	return m[1] + unit, nil
@@ -50,6 +57,9 @@ func TreasuryParCurve(body []byte) ([]pit.Fact, error) {
 	}
 	tenors := make([]string, len(rows[0]))
 	for i, h := range rows[0][1:] {
+		if otherSeries.MatchString(strings.TrimSpace(h)) {
+			continue
+		}
 		t, err := tenor(h)
 		if err != nil {
 			return nil, err
@@ -67,15 +77,27 @@ func TreasuryParCurve(body []byte) ([]pit.Fact, error) {
 		}
 		day := date.Format("2006-01-02")
 		known, _ := NextDayNewYork(day)
+		// The archive has two columns for 20 and 30 years ("20 YR" and "20 Yr"),
+		// one of them empty on any day seen so far. One value per tenor a day:
+		// an empty column defers to a filled one, two equal values are one, and
+		// two that differ are refused rather than one chosen.
+		seen := map[string]int{}
 		for i, cell := range row[1:] {
 			cell = strings.TrimSpace(cell)
-			if cell == "" || cell == "N/A" {
+			if tenors[i+1] == "" || cell == "" || cell == "N/A" {
 				continue
 			}
 			v, err := strconv.ParseFloat(cell, 64)
 			if err != nil {
 				return nil, fmt.Errorf("treasury: row %d, %s: %q", n+2, rows[0][i+1], cell)
 			}
+			if at, ok := seen[tenors[i+1]]; ok {
+				if out[at].Value != v {
+					return nil, fmt.Errorf("treasury: row %d: two columns give %s as %v and %v", n+2, tenors[i+1], out[at].Value, v)
+				}
+				continue
+			}
+			seen[tenors[i+1]] = len(out)
 			out = append(out, pit.Fact{
 				Key: "UST.par." + tenors[i+1], ValidTime: day, KnowledgeTime: known, Value: v,
 				Source: "US Treasury daily par yield curve", Class: entitle.Public,
@@ -96,7 +118,11 @@ func (t Treasury) Year(ctx context.Context, year int) ([]pit.Fact, error) {
 	if base == "" {
 		base = "https://home.treasury.gov"
 	}
-	url := fmt.Sprintf("%s/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/%d/all?type=daily_treasury_yield_curve&field_tdr_date_value=%d&page&_format=csv", base, year, year)
+	// The yearly archive. The CSV endpoint this used until November 2026
+	// (daily-treasury-rates.csv/<year>/all?type=daily_treasury_yield_curve)
+	// answered 404 from 1 December 2026; Treasury's own page now downloads from
+	// here.
+	url := fmt.Sprintf("%s/resource-center/data-chart-center/interest-rates/daily-treasury-rate-archives/par-yield-curve-rates-%d.csv", base, year)
 	body, err := get(ctx, t.Client, url, map[string]string{"Accept": "text/csv"})
 	if err != nil {
 		return nil, err

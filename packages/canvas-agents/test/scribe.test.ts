@@ -137,3 +137,22 @@ describe('a model Scribe at the join', () => {
     expect(board.step('scribe')?.note).toBe('the answer needs sleeve:vega, which is not on the board');
   });
 });
+
+describe('a join with no answer to check', () => {
+  // An empty narrative reconciles cleanly, because it claims nothing. Live, a
+  // join "passed" that way on a run whose Scribe was skipped.
+  it('is not attempted, and does not pass, when the Scribe never wrote', async () => {
+    const board = new Blackboard('t', 'q', 100);
+    board.setPlan([
+      { id: 'read', description: 'read', agent: 'extractor', dependsOn: [], budgetCents: 1 },
+      { id: 'scribe', description: 'write', agent: 'scribe', dependsOn: ['read'], budgetCents: 1 },
+    ]);
+    const prompts: string[] = [];
+    const scribe = modelScribe({ complete: async (_s, u) => { prompts.push(u); return 'x'; }, factIds: ['read:x'], cells: () => [] });
+    const result = await run({ board, agents: { read: () => { throw new Error('the read failed'); }, scribe: scribe.agent }, join: scribe.join });
+    expect(result.skipped).toEqual(['scribe']);
+    expect([result.join?.ok, result.join?.attempts]).toEqual([false, 0]);
+    expect(prompts).toEqual([]);
+    expect(board.transcript().some((m) => m.text === 'join not attempted: there is no answer to check')).toBe(true);
+  });
+});

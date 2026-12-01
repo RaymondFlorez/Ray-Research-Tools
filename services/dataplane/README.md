@@ -189,6 +189,13 @@ with a SYNTHETIC position:
   - **Treasury** loaded the 2025 par curve: 3,455 facts over 249 trading days, every tenor.
     The 6-week bill appears from 18 February 2025, when the Treasury added it, and the
     10-year reads 4.57 on 2 January 2025. Each is known at 05:00 UTC the next day.
+    On 1 December 2026 the CSV endpoint the loader used answered 404 for every year:
+    Treasury's page now downloads a yearly archive (`par-yield-curve-rates-<year>.csv`),
+    which also carries bill rates on two bases, an extrapolation factor, and the 20- and
+    30-year tenors in two columns each. The loader reads the archive, skips those other
+    series by name (any other unknown column is still an error), and takes one value per
+    tenor a day, refusing two columns that disagree. That day it loaded 6,647 facts for
+    2025–2026, through 30 November.
   - **Coinbase** streamed BTC-USD and ETH-USD live, with no account. Over one minute, 1,250
     ticks were accepted, with no sequence gaps, duplicates or rejections. The conflated stream
     delivered 2.66 updates a second for BTC and 1.31 for ETH, each in its own 250ms window.

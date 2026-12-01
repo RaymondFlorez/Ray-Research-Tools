@@ -67,6 +67,13 @@ export interface JoinSpec {
   maxAttempts?: number;
   /** Charged per Scribe rerun. */
   rerunCostCents?: number;
+  /**
+   * Whether there is a narrative to check. An empty narrative claims nothing
+   * and so reconciles cleanly, which made a join "pass" on a run whose Scribe
+   * never wrote a word because the step it depended on had failed. When this
+   * says no, the join is not attempted and does not pass.
+   */
+  ready?: () => boolean;
 }
 
 export interface JoinResult {
@@ -212,6 +219,10 @@ export async function joinAndReconcile(board: Blackboard, spec: JoinSpec): Promi
   const maxAttempts = spec.maxAttempts ?? 3;
   const rounds: Finding[][] = [];
   let narrative = spec.narrative();
+  if (spec.ready && !spec.ready()) {
+    board.say({ from: 'reconciler', kind: 'conflict', text: 'join not attempted: there is no answer to check' });
+    return { ok: false, attempts: 0, narrative, findings: [], rounds };
+  }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const result = reconcile({

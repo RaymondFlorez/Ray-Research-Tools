@@ -63,14 +63,19 @@ export interface ModelScribeOptions {
   factIds: readonly string[];
   /** The live cell readings the join checks against: the canvas's, not the board's. */
   cells: () => readonly CellReading[];
+  /** The texts behind any `document` facts, so the join can re-read the cited spans. */
+  documents?: ReadonlyMap<string, string>;
   maxAttempts?: number;
 }
 
-const SYSTEM = [
+// The example names the run's own fact ids. A fixed example ("[sleeve:pnl]")
+// was copied: Phi-3-mini cited a release's figures as "[total:pnl]" and
+// "[private:pnl]", ids that exist nowhere, and its answer cited nothing real.
+const system = (ids: readonly string[]): string => [
   'You write the answer to an analyst\'s question from the facts you are given, in two or three sentences.',
   'Every number you write must be one of the facts. Write it, then immediately its id in square brackets,',
-  'for example: the sleeve loses $396,629 [sleeve:pnl] if rates rise 50 [sleeve:shock] basis points.',
-  'Write a loss or a fall as a negative number, with its sign: -$396,629, not "a loss of $396,629".',
+  `for example: ... N [${ids[0] ?? 'id'}] ..., where N is that fact's number and the id is copied exactly from the list.`,
+  'A loss or a fall may be written with a minus sign or in words ("a loss of"), not both.',
   'Write each number once, with its id, even one the question already states.',
   'Write no other numbers: no dates, no tenors, no counts.',
 ].join('\n');
@@ -102,7 +107,7 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
     return out;
   };
   const write = async (prompt: string): Promise<Narrative> => {
-    const draft = (await options.complete(SYSTEM, prompt)).trim();
+    const draft = (await options.complete(system(options.factIds), prompt)).trim();
     drafts.push(draft);
     return readCitations(draft);
   };
@@ -120,7 +125,10 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
   };
   const join: JoinSpec = {
     narrative: () => current,
+    // Only a draft the step completed is an answer; a skipped or failed step left none.
+    ready: () => drafts.length > 0 && !failed,
     cells: options.cells,
+    ...(options.documents ? { documents: options.documents } : {}),
     maxAttempts: options.maxAttempts ?? 3,
     rerunScribe: async (corrections: readonly Correction[], previous: Narrative, findings: readonly Finding[]) => {
       if (failed) return previous;

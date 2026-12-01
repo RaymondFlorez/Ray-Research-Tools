@@ -412,6 +412,14 @@ Measured 28 November 2026 on the real Treasury curve, three local models:
 | Qwen2.5-1.5B | Cited the P&L correctly (as "a loss of -396,628.94"), and wrote the question's "50bp" uncited in every draft; failed after three. |
 | SmolLM2-1.7B | Cited nothing; the step failed and the join asked for no rewrite. |
 
+Re-measured 1 December 2026, after the prompt's example was changed to name the
+run's own fact ids (below), on the curve for 30 November: Phi-3-mini wrote the loss
+right in all three drafts and the question's "50" uncited in all three, and failed;
+Qwen2.5-1.5B and SmolLM2-1.7B cited nothing (Qwen also wrote the sleeve's base value
+ten times too large, uncited, which the join would have caught had it cited it). The
+28 November pass leaned on the old example, `50 [sleeve:shock]`, which happened to be
+this run's own ids for this run's own question.
+
 The first run found a fault in the checker, not the models: every draft that
 wrote "a loss of $396,628.94" failed as a transcription error, because the
 reconciler compared +396,628.94 with the cell's -396,628.94, and Phi-3 would
@@ -423,6 +431,40 @@ negative — and `redteam.ts` holds both sides: `loss_in_words` must pass and
 +396,629, the minus before a currency symbol lost; `findNumerals` now takes the
 symbol into the numeral.
 
+## Reading a document
+
+`documentAgent` (`src/reader.ts`) has a model read named values out of a
+document, each with the words it came from, and believes none of it on the
+model's say-so: the quote has to be in the document (exactly, or with whitespace
+and typographic quotes re-typed, nothing looser) and the value has to be among
+the numerals inside the quote, signed as the document signs it. Each value that
+passes goes on the board with `document` provenance — the document, the page,
+the character span of the quote — which the join's `checkDocument` re-reads. A
+quote that is not there, a number that is not in its quote, or a value the model
+says is absent fails the step, naming which; what it could read stays.
+
+`scripts/read-live.mjs` runs it on a real document: the US Treasury's release
+"Treasury International Capital Data for September" (18 November 2026), fetched
+from home.treasury.gov, read by a local model through the gateway, pinned, and
+then answered by `modelScribe` with the release as the join's document.
+Independently of the model, the release states its own arithmetic — private
+inflows less official outflows are the total, private plus official long-term
+purchases are the long-term total — and the figures read are held to it.
+Measured 1 December 2026:
+
+| Model | Six figures | The headline three, then the answer |
+|---|---|---|
+| Phi-3-mini | 3 read, each from its own words; said the three long-term figures were not in the release, which they are; step failed | all 3 read, the arithmetic holds; the answer cited both figures it was given and the join re-read both spans: passed on the first attempt |
+| Qwen2.5-1.5B | 5 read, the long-term arithmetic holds; wrote -6.0 for "outflows were $6.0 billion", refused | 2 read, the same -6.0 refused; no answer |
+
+Two faults found on the way, in this code, not the models. A join "passed" on a
+run whose read had failed and whose Scribe was skipped, because an empty
+narrative claims nothing and reconciles cleanly; a join now asks its spec whether
+there is an answer to check (`JoinSpec.ready`) and, when there is not, is not
+attempted and does not pass. And the Scribe's example citation was a fixed
+`[sleeve:pnl]`, which Phi-3 copied onto the release's figures as `[total:pnl]`;
+the example now names the run's own ids.
+
 ## What is not here
 
 - No measure of whether a plan is good. `readPlan` checks that a plan can
@@ -431,6 +473,10 @@ symbol into the numeral.
 - The runtime makes no model calls of its own. The retriever, the pricers and
   the Scribe are real when the caller hands them a source, the WASM module and a
   model; extraction steps and the Critic's prose are still callbacks.
+- The reader matches a quote, not a meaning. A value read from the right number
+  in the wrong sentence — the official *inflow* where the outflow was asked
+  for, were the release to state both — passes; telling those apart is the
+  Critic's job, not the reader's.
 - No model passes the Scribe's contract reliably. One of three local models
   passed it once, on its rewrite. A frontier model is untested here (no vendor
   key), and the uncited restatement of the question's own numbers is the most

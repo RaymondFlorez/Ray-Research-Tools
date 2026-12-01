@@ -192,6 +192,46 @@ func TestTreasuryParCurve(t *testing.T) {
 	}
 }
 
+// The yearly archive's layout, as served from 1 December 2026: the header and
+// two rows of par-yield-curve-rates-2026.csv, with the other series' columns
+// beside the curve and the 20- and 30-year tenors in two columns each.
+const archiveSample = `Date,20 YR,30 YR,Extrapolation Factor,6 WEEKS BANK DISCOUNT,6 WEEKS COUPON EQUIVALENT,8 WEEKS BANK DISCOUNT,8 WEEKS COUPON EQUIVALENT,17 WEEKS BANK DISCOUNT,17 WEEKS COUPON EQUIVALENT,52 WEEKS BANK DISCOUNT,52 WEEKS COUPON EQUIVALENT,1 Mo,1.5 Mo,2 Mo,3 Mo,4 Mo,6 Mo,1 Yr,2 Yr,3 Yr,5 Yr,7 Yr,10 Yr,20 Yr,30 Yr
+11/27/2026,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,4.27,4.28,4.3,4.35,4.38,4.46,4.61,4.69,4.72,4.74,4.82,4.94,5.36,5.33
+11/30/2026,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,N/A,4.28,4.29,4.31,4.32,4.4,4.5,4.64,4.74,4.74,4.76,4.83,4.93,5.35,5.31
+`
+
+func TestTreasuryArchiveLayout(t *testing.T) {
+	facts, err := TreasuryParCurve([]byte(archiveSample))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(facts) != 28 {
+		t.Fatalf("%d facts, want 14 tenors on each of 2 days", len(facts))
+	}
+	byKey := map[string]float64{}
+	for _, f := range facts[:14] {
+		if _, dup := byKey[f.Key]; dup {
+			t.Fatalf("%s twice on one day", f.Key)
+		}
+		byKey[f.Key] = f.Value
+	}
+	if byKey["UST.par.20Y"] != 5.36 || byKey["UST.par.30Y"] != 5.33 || byKey["UST.par.1.5M"] != 4.28 || facts[0].ValidTime != "2026-11-27" {
+		t.Errorf("read %v", byKey)
+	}
+	// Both columns filled and agreeing is one value; disagreeing is refused, not chosen between.
+	agree := "Date,20 YR,20 Yr\n11/27/2026,5.36,5.36\n"
+	if f, err := TreasuryParCurve([]byte(agree)); err != nil || len(f) != 1 {
+		t.Errorf("two agreeing columns: %v %v", f, err)
+	}
+	if _, err := TreasuryParCurve([]byte("Date,20 YR,20 Yr\n11/27/2026,5.36,5.40\n")); err == nil || !strings.Contains(err.Error(), "two columns give 20Y") {
+		t.Errorf("two disagreeing columns were not refused: %v", err)
+	}
+	// A column that is neither a tenor nor a series it knows is still refused.
+	if _, err := TreasuryParCurve([]byte("Date,3 Mo,6 WEEKS YIELD\n11/27/2026,4.35,4.1\n")); err == nil {
+		t.Error("an unknown column was read")
+	}
+}
+
 // The shape of FRED's series/observations response over the full real-time
 // period: each vintage of each date, with "." for a value not yet published.
 const alfredSample = `{"realtime_start":"1776-07-04","realtime_end":"9999-12-31","observations":[
