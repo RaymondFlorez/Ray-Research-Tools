@@ -1,0 +1,70 @@
+{
+  "experiment": "tournament",
+  "finished_at": "2026-12-02T20:24:16+00:00",
+  "git_commit": "8cbc9aba40349beaf710673c23719b00f45b0f65",
+  "source_tree_dirty": true,
+  "python": "3.13.18",
+  "platform": "Linux-6.18.44-fc-v1098-x86_64-with-glibc2.39",
+  "packages": {
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "jax": "0.12.1",
+    "numpyro": "0.22.0"
+  },
+  "inputs": {
+    "cow_war_inter.rda": "d727523be3ab6f35653adc62a9b893101c8342e152af084d96f1297bb9a56131",
+    "ucdp_acd.rda": "e040581fa00a27a21544c5cc8d012fb841d64f2bb99d1a483c6ae68c465e6bdc",
+    "cow_nmc.rda": "c265ab4ffa73c87ddc565ce08a12963e8a6aa5020a56e3658108add14b24e82d",
+    "cow_majors.rda": "673cb752c2d1af045ea8e2c602b45bc037b84dda9537bfb060142ff255c7f2b6"
+  },
+  "config": {
+    "runs": [
+      [
+        "pooled_cow_ucdp",
+        [
+          1880,
+          1900,
+          1915,
+          1930,
+          1946,
+          1960,
+          1975,
+          1990,
+          2004
+        ]
+      ],
+      [
+        "ucdp_war_level",
+        [
+          1960,
+          1975,
+          1990,
+          2004
+        ]
+      ]
+    ],
+    "models": [
+      "mean_duration_point",
+      "reference_class",
+      "exponential",
+      "weibull",
+      "lognormal",
+      "loglogistic",
+      "pwexp",
+      "ols_log_duration+X",
+      "exponential+X",
+      "weibull+X",
+      "lognormal+X",
+      "cox_ph+X",
+      "bayes_cr_weibull+X"
+    ],
+    "fast": false
+  },
+  "seconds": 781.3,
+  "outputs": {
+    "tournament_rows.parquet": "9794d5427ceca233424926d4c12d0275785eb40264f50e5658df7de16d6bce03",
+    "tournament_summary.csv": "c2b0d2fee714dcb387466695f424b6c1c93e6b816358caff1be3f137865fd2e8",
+    "tournament_fitlog.csv": "976c6fa4efbf7274ffbbd4eee46a7468f5b9cd4125fa1110f0a8d43b0f603d8d",
+    "tournament_comparisons.json": "0c9569bd61821fc3ebddb765dd4127cb8991c272783fd383ebadb120df9eb57f"
+  }
+}

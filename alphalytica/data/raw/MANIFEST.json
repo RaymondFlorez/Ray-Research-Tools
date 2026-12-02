@@ -1,0 +1,123 @@
+{
+  "cow_majors.rda": {
+    "name": "cow_majors.rda",
+    "sha256": "673cb752c2d1af045ea8e2c602b45bc037b84dda9537bfb060142ff255c7f2b6",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/cow_majors.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Correlates of War major powers list, 2016 version",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "cow_nmc.rda": {
+    "name": "cow_nmc.rda",
+    "sha256": "c265ab4ffa73c87ddc565ce08a12963e8a6aa5020a56e3658108add14b24e82d",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/cow_nmc.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Correlates of War National Material Capabilities (CINC), coverage 1816-2022",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "cow_states.rda": {
+    "name": "cow_states.rda",
+    "sha256": "9248b9fc801124d2bb48c58740bb335a1ee4938c4096e4d5e0bd01c22bf1dc09",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/cow_states.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Correlates of War state system membership",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "cow_war_inter.rda": {
+    "name": "cow_war_inter.rda",
+    "sha256": "d727523be3ab6f35653adc62a9b893101c8342e152af084d96f1297bb9a56131",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/cow_war_inter.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Correlates of War Inter-State War Data v4.0 (Sarkees & Wayman 2010), dyad-year format",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": "Dyad-year rows only: start/end dates are reduced to years. Durations derived from it are interval-censored."
+  },
+  "cow_war_intra.rda": {
+    "name": "cow_war_intra.rda",
+    "sha256": "0c0a9bfe2cc566c7bd6d4e893fa7d507da85489d8ad6de1c478dbc7a3186e993",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/cow_war_intra.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Correlates of War Intra-State War Data v5.1",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": "Downloaded for completeness; not used in the interstate models."
+  },
+  "gw_states.rda": {
+    "name": "gw_states.rda",
+    "sha256": "4746858bf919a7af31e4a7afbda77294c350e80fd3899b8c20893c5b5f7829ec",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/gw_states.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "Gleditsch-Ward state list",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "peacesciencer_DESCRIPTION": {
+    "name": "peacesciencer_DESCRIPTION",
+    "sha256": "e6f15ea3c5a7cff1fe01544d7ce022c920020560fdac8283d725d9e850aa26c6",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/DESCRIPTION",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "peacesciencer package metadata",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "ucdp_acd.rda": {
+    "name": "ucdp_acd.rda",
+    "sha256": "e040581fa00a27a21544c5cc8d012fb841d64f2bb99d1a483c6ae68c465e6bdc",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/ucdp_acd.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "UCDP/PRIO Armed Conflict Dataset (conflict-year), coverage 1946-2024",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": "Episode start (start_date2) and end (ep_end_date) at day precision; precision codes in start_prec2."
+  },
+  "ucdp_onsets.rda": {
+    "name": "ucdp_onsets.rda",
+    "sha256": "90d86e1e1c68e0217cf89c5c9ece3d311deb1512f34c93925f2c4ca7f2a70908",
+    "url": "https://raw.githubusercontent.com/svmiller/peacesciencer/master/data/ucdp_onsets.rda",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "peacesciencer R package (S. Miller), redistributing upstream data",
+    "upstream_dataset": "UCDP onset data (country-year)",
+    "upstream_version": "peacesciencer 1.2.9",
+    "licence_note": "Redistributed by peacesciencer; cite the upstream dataset.",
+    "notes": ""
+  },
+  "wb_gdp_current_usd.csv": {
+    "name": "wb_gdp_current_usd.csv",
+    "sha256": "163b0b60d993566b2ab6266e527c0f66d9215660de457d1794c06d0e9fae1c61",
+    "url": "https://raw.githubusercontent.com/datasets/gdp/main/data/gdp.csv",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "datahub.io core datasets mirror of World Bank WDI",
+    "upstream_dataset": "World Bank WDI NY.GDP.MKTP.CD (GDP, current US$)",
+    "upstream_version": null,
+    "licence_note": "CC-BY 4.0 (World Bank)",
+    "notes": "Nominal USD; not a real-output series. Used only as a cross-check."
+  },
+  "wb_population.csv": {
+    "name": "wb_population.csv",
+    "sha256": "6d7c008acfdb28e920e268b10a15e64839d4308c3e24d767e84635e5a5e895f6",
+    "url": "https://raw.githubusercontent.com/datasets/population/main/data/population.csv",
+    "retrieved_at": "2026-12-02T19:52:00Z",
+    "publisher": "datahub.io core datasets mirror of World Bank WDI",
+    "upstream_dataset": "World Bank WDI SP.POP.TOTL (total population, de facto, UN WPP-based)",
+    "upstream_version": null,
+    "licence_note": "CC-BY 4.0 (World Bank)",
+    "notes": "Mirror, not the World Bank API (api.worldbank.org blocked by this environment's network policy on 2026-12-02)."
+  }
+}

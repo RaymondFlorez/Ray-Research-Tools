@@ -1,0 +1,790 @@
+# Literature database.
+#
+# PROVENANCE WARNING: entries were compiled from the model's training knowledge
+# on 2026-12-02. Bibliographic details and characterisations of findings were
+# NOT checked against the publications in this session (verified: false).
+# Verify before citing. `support` grades how well the claim is supported
+# empirically: strong / moderate / weak / theoretical (no direct test) /
+# contested.
+#
+# `architecture` says what the entry changed in this repository.
+
+- id: fearon1995
+  authors: Fearon, J. D.
+  year: 1995
+  title: Rationalist Explanations for War
+  venue: International Organization 49(3)
+  topic: [bargaining, rationalist explanations]
+  methodology: Formal theory
+  findings: War requires private information with incentives to misrepresent, commitment problems, or issue indivisibility.
+  limitations: Explains onset; duration implications indirect.
+  support: theoretical
+  architecture: Motivates information-revelation readings of a decreasing hazard; not a testable component here.
+  verified: false
+
+- id: powell2006
+  authors: Powell, R.
+  year: 2006
+  title: War as a Commitment Problem
+  venue: International Organization 60(1)
+  topic: [bargaining, commitment problems, duration]
+  methodology: Formal theory
+  findings: Large, rapid shifts in power create commitment problems that can make war persist until power stabilises.
+  limitations: Hard to measure anticipated power shifts ex ante.
+  support: theoretical
+  architecture: Reason long wars can have low hazards; consistent with Weibull shape < 1 but not a test of it.
+  verified: false
+
+- id: wagner2000
+  authors: Wagner, R. H.
+  year: 2000
+  title: Bargaining and War
+  venue: American Journal of Political Science 44(3)
+  topic: [bargaining, war termination]
+  methodology: Formal theory
+  findings: Fighting reveals information; war ends when expectations converge.
+  limitations: Untested directly.
+  support: theoretical
+  architecture: Information-revelation models predict a hazard that rises then falls; the piecewise-exponential model can represent this.
+  verified: false
+
+- id: slantchev2003
+  authors: Slantchev, B. L.
+  year: 2003
+  title: The Principle of Convergence in Wartime Negotiations
+  venue: American Political Science Review 97(4)
+  topic: [bargaining, war termination]
+  methodology: Formal theory with illustrative cases
+  findings: Battlefield outcomes drive convergence of expectations; wars end once uncertainty is resolved.
+  limitations: Battlefield information is operational data this project deliberately excludes.
+  support: theoretical
+  architecture: Out of scope by design (no operational data).
+  verified: false
+
+- id: filson_werner2002
+  authors: Filson, D.; Werner, S.
+  year: 2002
+  title: A Bargaining Model of War and Peace
+  venue: American Journal of Political Science 46(4)
+  topic: [bargaining, duration]
+  methodology: Formal theory
+  findings: War outcome and duration jointly determined by learning about relative strength.
+  limitations: Untested at scale.
+  support: theoretical
+  architecture: Joint outcome-duration modelling motivates competing risks.
+  verified: false
+
+- id: bennett_stam1996
+  authors: Bennett, D. S.; Stam, A. C.
+  year: 1996
+  title: The Duration of Interstate Wars, 1816-1985
+  venue: American Political Science Review 90(2)
+  topic: [war duration, survival analysis]
+  methodology: Weibull duration models on COW interstate wars
+  findings: Strategy, terrain, regime type and balance of forces associated with duration; duration dependence present.
+  limitations: In-sample fit; several covariates measured during the war (strategy) would leak in forecasting.
+  support: moderate
+  architecture: Weibull baseline. Our tournament tests their style of covariates out-of-sample and finds pre-war covariates do not help.
+  verified: false
+
+- id: slantchev2004
+  authors: Slantchev, B. L.
+  year: 2004
+  title: How Initiators End Their Wars
+  venue: American Journal of Political Science 48(4)
+  topic: [war termination, outcomes]
+  methodology: Competing-risk duration analysis on COW wars
+  findings: Probability of different outcomes changes with war duration.
+  limitations: Small sample of outcome categories.
+  support: moderate
+  architecture: Competing-risk structure (decisive vs non-decisive).
+  verified: false
+
+- id: goemans2000
+  authors: Goemans, H. E.
+  year: 2000
+  title: "War and Punishment: The Causes of War Termination and the First World War"
+  venue: Princeton University Press
+  topic: [war termination, leaders, domestic politics]
+  methodology: Theory, cross-national statistics, case study
+  findings: Leaders of mixed regimes who expect punishment for losing may gamble for resurrection, prolonging wars.
+  limitations: Regime classification and leader-fate data contested.
+  support: moderate
+  architecture: Cited for the leadership-change scenario; effect size not transferable, so the link is an assumption.
+  verified: false
+
+- id: chiozza_goemans2011
+  authors: Chiozza, G.; Goemans, H. E.
+  year: 2011
+  title: Leaders and International Conflict
+  venue: Cambridge University Press
+  topic: [leaders, conflict]
+  methodology: Survival analysis of leader tenure and conflict
+  findings: Leader security and conflict involvement are linked.
+  limitations: Endogeneity of tenure and conflict.
+  support: moderate
+  architecture: Leadership-change scenario rationale.
+  verified: false
+
+- id: croco2011
+  authors: Croco, S. E.
+  year: 2011
+  title: "The Decider's Dilemma: Leader Culpability, War Outcomes, and Domestic Punishment"
+  venue: American Political Science Review 105(3)
+  topic: [leaders, war termination]
+  methodology: Cross-national statistics
+  findings: Culpable leaders are punished for poor outcomes; new non-culpable leaders find settlement easier.
+  limitations: Coding of culpability.
+  support: moderate
+  architecture: Leadership-change scenario rationale; no effect size imported.
+  verified: false
+
+- id: reiter2009
+  authors: Reiter, D.
+  year: 2009
+  title: How Wars End
+  venue: Princeton University Press
+  topic: [war termination, commitment problems]
+  methodology: Theory and historical case studies
+  findings: Commitment-problem fears can make states fight on for absolute victory despite information convergence.
+  limitations: Case selection.
+  support: moderate
+  architecture: Supports allowing long tails; no parameter imported.
+  verified: false
+
+- id: fortna2004
+  authors: Fortna, V. P.
+  year: 2004
+  title: "Peace Time: Cease-Fire Agreements and the Durability of Peace"
+  venue: Princeton University Press
+  topic: [ceasefire, recurrence]
+  methodology: Survival analysis of ceasefire durability
+  findings: Stronger agreement mechanisms (DMZs, peacekeeping, guarantees) are associated with longer-lasting ceasefires.
+  limitations: Selection into strong agreements.
+  support: moderate
+  architecture: Motivates separating termination from recurrence (multi-state model).
+  verified: false
+
+- id: werner1999
+  authors: Werner, S.
+  year: 1999
+  title: "The Precarious Nature of Peace: Resolving the Issues, Enforcing the Settlement, and Renegotiating the Terms"
+  venue: American Journal of Political Science 43(3)
+  topic: [recurrence]
+  methodology: Survival analysis of peace duration
+  findings: Changes in relative capabilities after war raise recurrence risk.
+  limitations: Interstate sample small.
+  support: moderate
+  architecture: Recurrence profile in regimes module.
+  verified: false
+
+- id: fearon2004
+  authors: Fearon, J. D.
+  year: 2004
+  title: Why Do Some Civil Wars Last So Much Longer than Others?
+  venue: Journal of Peace Research 41(3)
+  topic: [civil war duration]
+  methodology: Cross-national duration analysis
+  findings: Sons-of-the-soil and contraband-financed civil wars last longer; coups and revolutions are short.
+  limitations: Civil, not interstate.
+  support: moderate
+  architecture: Reason not to pool intrastate wars into the duration reference class.
+  verified: false
+
+- id: collier_hoeffler_soderbom2004
+  authors: Collier, P.; Hoeffler, A.; Soderbom, M.
+  year: 2004
+  title: On the Duration of Civil War
+  venue: Journal of Peace Research 41(3)
+  topic: [civil war duration, political economy]
+  methodology: Duration models
+  findings: Ethnic fractionalisation and inequality associated with longer civil wars.
+  limitations: Civil wars; covariate measurement.
+  support: moderate
+  architecture: Background only.
+  verified: false
+
+- id: cunningham_gleditsch_salehyan2009
+  authors: Cunningham, D. E.; Gleditsch, K. S.; Salehyan, I.
+  year: 2009
+  title: "It Takes Two: A Dyadic Analysis of Civil War Duration and Outcome"
+  venue: Journal of Conflict Resolution 53(4)
+  topic: [duration, competing outcomes]
+  methodology: Competing-risk duration models
+  findings: Rebel strength relative to government shapes duration and outcome.
+  limitations: Civil wars.
+  support: moderate
+  architecture: Competing-risk formulation.
+  verified: false
+
+- id: sarkees_wayman2010
+  authors: Sarkees, M. R.; Wayman, F. W.
+  year: 2010
+  title: "Resort to War: 1816-2007"
+  venue: CQ Press
+  topic: [dataset]
+  methodology: Dataset (COW war data v4.0)
+  findings: Definitions and data for inter-, intra-, extra- and non-state wars.
+  limitations: 1,000-death threshold; coding decisions on war boundaries and outcomes.
+  support: dataset
+  architecture: Primary historical database (via peacesciencer, year resolution).
+  verified: false
+
+- id: gleditsch2002
+  authors: Gleditsch, N. P.; Wallensteen, P.; Eriksson, M.; Sollenberg, M.; Strand, H.
+  year: 2002
+  title: "Armed Conflict 1946-2001: A New Dataset"
+  venue: Journal of Peace Research 39(5)
+  topic: [dataset]
+  methodology: Dataset (UCDP/PRIO ACD)
+  findings: Conflict-year data at a 25-death threshold.
+  limitations: One record per state pair duplicates multi-front wars (we merge them).
+  support: dataset
+  architecture: Second historical database; regimes module.
+  verified: false
+
+- id: kreutz2010
+  authors: Kreutz, J.
+  year: 2010
+  title: "How and When Armed Conflicts End: Introducing the UCDP Conflict Termination Dataset"
+  venue: Journal of Peace Research 47(2)
+  topic: [dataset, termination]
+  methodology: Dataset
+  findings: Episode termination types (victory, agreement, ceasefire, low activity).
+  limitations: Not accessible in this build (network policy).
+  support: dataset
+  architecture: Data gap; would give UCDP competing causes. Roadmap item.
+  verified: false
+
+- id: brecher_wilkenfeld1997
+  authors: Brecher, M.; Wilkenfeld, J.
+  year: 1997
+  title: A Study of Crisis
+  venue: University of Michigan Press
+  topic: [dataset, crises]
+  methodology: Dataset (ICB)
+  findings: International crisis onset, escalation, termination.
+  limitations: Not accessible in this build.
+  support: dataset
+  architecture: Data gap; roadmap.
+  verified: false
+
+- id: singer1972
+  authors: Singer, J. D.; Bremer, S.; Stuckey, J.
+  year: 1972
+  title: Capability Distribution, Uncertainty, and Major Power War, 1820-1965
+  venue: "In: Peace, War, and Numbers (Sage)"
+  topic: [capabilities]
+  methodology: CINC index construction
+  findings: Composite index of national material capabilities.
+  limitations: Weights arbitrary; military expenditure data weak in early periods.
+  support: dataset
+  architecture: Pre-war capability covariates (which failed out of sample).
+  verified: false
+
+- id: organski_kugler1977
+  authors: Organski, A. F. K.; Kugler, J.
+  year: 1977
+  title: "The Costs of Major Wars: The Phoenix Factor"
+  venue: American Political Science Review 71(4)
+  topic: [economic recovery]
+  methodology: Time-series comparison of belligerent economies
+  findings: Belligerents' economies return to prewar trend within roughly 15-20 years.
+  limitations: Major-power wars of the 20th century; few cases.
+  support: moderate
+  architecture: Justifies mean-reverting (recovery) dynamics in the economic module.
+  verified: false
+
+- id: davis_weinstein2002
+  authors: Davis, D. R.; Weinstein, D. E.
+  year: 2002
+  title: "Bones, Bombs, and Break Points: The Geography of Economic Activity"
+  venue: American Economic Review 92(5)
+  topic: [economic recovery, destruction]
+  methodology: Natural experiment (bombing of Japanese cities)
+  findings: City sizes returned to prewar relative positions within about 15 years.
+  limitations: Japan-specific; population not output.
+  support: strong
+  architecture: Supports not equating destruction with permanent loss; recovery processes in economic module.
+  verified: false
+
+- id: miguel_roland2011
+  authors: Miguel, E.; Roland, G.
+  year: 2011
+  title: The Long-Run Impact of Bombing Vietnam
+  venue: Journal of Development Economics 96(1)
+  topic: [economic recovery]
+  methodology: District-level regression
+  findings: No robust long-run effect of US bombing on local poverty or consumption by 2002.
+  limitations: Reconstruction policy specific to Vietnam.
+  support: moderate
+  architecture: Same as davis_weinstein2002.
+  verified: false
+
+- id: blattman_miguel2010
+  authors: Blattman, C.; Miguel, E.
+  year: 2010
+  title: Civil War
+  venue: Journal of Economic Literature 48(1)
+  topic: [political economy, review]
+  methodology: Review
+  findings: Surveys causes, conduct and consequences of civil war; warns about weak identification in cross-national work.
+  limitations: Civil war focus.
+  support: review
+  architecture: Caution on causal claims from cross-national regressions.
+  verified: false
+
+- id: ghobarah2003
+  authors: Ghobarah, H. A.; Huth, P.; Russett, B.
+  year: 2003
+  title: Civil Wars Kill and Maim People - Long After the Shooting Stops
+  venue: American Political Science Review 97(2)
+  topic: [demography, health consequences]
+  methodology: Cross-national regression on DALYs
+  findings: Substantial indirect mortality and disability persists years after civil wars.
+  limitations: Health data quality.
+  support: moderate
+  architecture: Excess-mortality term in the demographic model outlives fighting only weakly (assumption).
+  verified: false
+
+- id: box_steffensmeier_jones2004
+  authors: Box-Steffensmeier, J. M.; Jones, B. S.
+  year: 2004
+  title: "Event History Modeling: A Guide for Social Scientists"
+  venue: Cambridge University Press
+  topic: [survival analysis, methods]
+  methodology: Textbook
+  findings: Parametric, Cox and discrete-time duration models; competing risks; diagnostics.
+  limitations: In-sample emphasis.
+  support: methods
+  architecture: Model zoo.
+  verified: false
+
+- id: cox1972
+  authors: Cox, D. R.
+  year: 1972
+  title: Regression Models and Life-Tables
+  venue: Journal of the Royal Statistical Society B 34(2)
+  topic: [survival analysis]
+  methodology: Proportional hazards, partial likelihood
+  findings: Semi-parametric estimation of covariate effects.
+  limitations: Baseline hazard unspecified, so forecasting beyond the last event is undefined.
+  support: methods
+  architecture: Cox model in the tournament; its tail behaviour explains its poor conditional log score.
+  verified: false
+
+- id: fine_gray1999
+  authors: Fine, J. P.; Gray, R. J.
+  year: 1999
+  title: A Proportional Hazards Model for the Subdistribution of a Competing Risk
+  venue: Journal of the American Statistical Association 94(446)
+  topic: [competing risks]
+  methodology: Subdistribution hazards
+  findings: Direct regression on cumulative incidence.
+  limitations: Interpretation of subdistribution hazards.
+  support: methods
+  architecture: We use cause-specific hazards instead (cleaner generative model); CIF computed from them.
+  verified: false
+
+- id: turnbull1976
+  authors: Turnbull, B. W.
+  year: 1976
+  title: The Empirical Distribution Function with Arbitrarily Grouped, Censored and Truncated Data
+  venue: Journal of the Royal Statistical Society B 38(3)
+  topic: [interval censoring]
+  methodology: NPMLE via self-consistency
+  findings: Nonparametric survival estimate under interval censoring.
+  limitations: Mass concentrated on innermost intervals; no extrapolation.
+  support: methods
+  architecture: Reference-class baseline.
+  verified: false
+
+- id: ibrahim2001
+  authors: Ibrahim, J. G.; Chen, M.-H.; Sinha, D.
+  year: 2001
+  title: Bayesian Survival Analysis
+  venue: Springer
+  topic: [Bayesian survival]
+  methodology: Textbook
+  findings: Bayesian parametric, semi-parametric and frailty survival models.
+  limitations: "-"
+  support: methods
+  architecture: Bayesian competing-risk model; frailty option in sequential module.
+  verified: false
+
+- id: gelman_bda3
+  authors: Gelman, A.; Carlin, J. B.; Stern, H. S.; Dunson, D. B.; Vehtari, A.; Rubin, D. B.
+  year: 2013
+  title: Bayesian Data Analysis (3rd ed.)
+  venue: CRC Press
+  topic: [Bayesian inference, hierarchical models]
+  methodology: Textbook
+  findings: Hierarchical modelling, prior and posterior predictive checks.
+  limitations: "-"
+  support: methods
+  architecture: Prior/posterior predictive checks, hierarchical shrinkage.
+  verified: false
+
+- id: hoffman_gelman2014
+  authors: Hoffman, M. D.; Gelman, A.
+  year: 2014
+  title: "The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo"
+  venue: Journal of Machine Learning Research 15
+  topic: [MCMC]
+  methodology: Algorithm
+  findings: Adaptive HMC without hand-tuned path length.
+  limitations: Funnel geometries cause divergences.
+  support: methods
+  architecture: NUTS (NumPyro) for all Bayesian fits; divergences reported.
+  verified: false
+
+- id: vehtari2021
+  authors: Vehtari, A.; Gelman, A.; Simpson, D.; Carpenter, B.; Burkner, P.-C.
+  year: 2021
+  title: "Rank-Normalization, Folding, and Localization: An Improved R-hat for Assessing Convergence of MCMC"
+  venue: Bayesian Analysis 16(2)
+  topic: [MCMC diagnostics]
+  methodology: Diagnostic methods
+  findings: Rank-normalised R-hat and bulk/tail ESS.
+  limitations: "-"
+  support: methods
+  architecture: ArviZ R-hat/ESS reporting.
+  verified: false
+
+- id: gordon1993
+  authors: Gordon, N. J.; Salmond, D. J.; Smith, A. F. M.
+  year: 1993
+  title: Novel Approach to Nonlinear/Non-Gaussian Bayesian State Estimation
+  venue: IEE Proceedings F 140(2)
+  topic: [particle filtering]
+  methodology: Bootstrap particle filter
+  findings: Sequential importance resampling for state-space models.
+  limitations: Degeneracy with static parameters.
+  support: methods
+  architecture: Sequential forecasting.
+  verified: false
+
+- id: liu_west2001
+  authors: Liu, J.; West, M.
+  year: 2001
+  title: Combined Parameter and State Estimation in Simulation-Based Filtering
+  venue: "In: Sequential Monte Carlo Methods in Practice (Springer)"
+  topic: [SMC, parameter learning]
+  methodology: Kernel shrinkage for static parameters
+  findings: Shrinkage jitter preserves posterior moments while combating degeneracy.
+  limitations: Approximate.
+  support: methods
+  architecture: Resample-move step in forecast.sequential.
+  verified: false
+
+- id: hamilton1989
+  authors: Hamilton, J. D.
+  year: 1989
+  title: A New Approach to the Economic Analysis of Nonstationary Time Series and the Business Cycle
+  venue: Econometrica 57(2)
+  topic: [regime switching]
+  methodology: Markov-switching models
+  findings: Latent regimes in economic time series.
+  limitations: Regime labels are interpretations.
+  support: methods
+  architecture: HMM regime models (which lost to a duration-dependent chain).
+  verified: false
+
+- id: rabiner1989
+  authors: Rabiner, L. R.
+  year: 1989
+  title: A Tutorial on Hidden Markov Models and Selected Applications in Speech Recognition
+  venue: Proceedings of the IEEE 77(2)
+  topic: [HMM]
+  methodology: Tutorial
+  findings: Forward-backward and Baum-Welch.
+  limitations: "-"
+  support: methods
+  architecture: HMM implementation.
+  verified: false
+
+- id: yu2010
+  authors: Yu, S.-Z.
+  year: 2010
+  title: Hidden Semi-Markov Models
+  venue: Artificial Intelligence 174(2)
+  topic: [semi-Markov]
+  methodology: Review
+  findings: Explicit-duration HMMs.
+  limitations: "-"
+  support: methods
+  architecture: Duration-dependent Markov chain.
+  verified: false
+
+- id: bai_perron1998
+  authors: Bai, J.; Perron, P.
+  year: 1998
+  title: Estimating and Testing Linear Models with Multiple Structural Changes
+  venue: Econometrica 66(1)
+  topic: [structural breaks]
+  methodology: Break tests
+  findings: Multiple unknown break points.
+  limitations: Linear models.
+  support: methods
+  architecture: Era effects and rolling origins address nonstationarity; formal break tests on the duration series are a roadmap item.
+  verified: false
+
+- id: kloeden_platen1992
+  authors: Kloeden, P. E.; Platen, E.
+  year: 1992
+  title: Numerical Solution of Stochastic Differential Equations
+  venue: Springer
+  topic: [SDE numerics]
+  methodology: Textbook
+  findings: Strong/weak convergence orders of Euler-Maruyama and Milstein.
+  limitations: "-"
+  support: methods
+  architecture: Integrators; convergence tests reproduce orders 0.5 and 1.
+  verified: false
+
+- id: merton1976
+  authors: Merton, R. C.
+  year: 1976
+  title: Option Pricing When Underlying Stock Returns Are Discontinuous
+  venue: Journal of Financial Economics 3(1-2)
+  topic: [jump diffusion]
+  methodology: Theory
+  findings: Jump-diffusion with compound Poisson jumps.
+  limitations: "-"
+  support: methods
+  architecture: Jump components in capital/TFP/support processes.
+  verified: false
+
+- id: scheffer2009
+  authors: Scheffer, M.; Bascompte, J.; Brock, W. A.; Brovkin, V.; Carpenter, S. R.; Dakos, V.; Held, H.; van Nes, E. H.; Rietkerk, M.; Sugihara, G.
+  year: 2009
+  title: Early-Warning Signals for Critical Transitions
+  venue: Nature 461
+  topic: [critical transitions]
+  methodology: Theory and synthesis
+  findings: Critical slowing down (rising variance, autocorrelation) can precede tipping points.
+  limitations: False positives and negatives common in noisy short series.
+  support: contested
+  architecture: "Not used: no high-frequency series of national state is available, and see boettiger2012."
+  verified: false
+
+- id: boettiger_hastings2012
+  authors: Boettiger, C.; Hastings, A.
+  year: 2012
+  title: Quantifying Limits to Detection of Early Warning for Critical Transitions
+  venue: Journal of the Royal Society Interface 9(75)
+  topic: [critical transitions]
+  methodology: Simulation
+  findings: Early-warning indicators have low power and can be produced by selection on transitions that happened.
+  limitations: "-"
+  support: moderate
+  architecture: Reason the critical-transition literature is not operationalised here.
+  verified: false
+
+- id: miller_page2007
+  authors: Miller, J. H.; Page, S. E.
+  year: 2007
+  title: "Complex Adaptive Systems: An Introduction to Computational Models of Social Life"
+  venue: Princeton University Press
+  topic: [complex adaptive systems]
+  methodology: Textbook
+  findings: Agent-based and adaptive models of social systems.
+  limitations: Validation of such models against data is rare.
+  support: theoretical
+  architecture: Background; no agent-based component (unvalidatable with available data).
+  verified: false
+
+- id: gneiting_raftery2007
+  authors: Gneiting, T.; Raftery, A. E.
+  year: 2007
+  title: Strictly Proper Scoring Rules, Prediction, and Estimation
+  venue: Journal of the American Statistical Association 102(477)
+  topic: [forecast evaluation]
+  methodology: Theory
+  findings: Proper scoring rules; log score and CRPS.
+  limitations: "-"
+  support: methods
+  architecture: Log score as primary tournament metric.
+  verified: false
+
+- id: gneiting2007_sharpness
+  authors: Gneiting, T.; Balabdaoui, F.; Raftery, A. E.
+  year: 2007
+  title: Probabilistic Forecasts, Calibration and Sharpness
+  venue: Journal of the Royal Statistical Society B 69(2)
+  topic: [calibration]
+  methodology: Theory
+  findings: Maximise sharpness subject to calibration; PIT diagnostics.
+  limitations: "-"
+  support: methods
+  architecture: PIT histograms, coverage and interval width.
+  verified: false
+
+- id: czado2009
+  authors: Czado, C.; Gneiting, T.; Held, L.
+  year: 2009
+  title: Predictive Model Assessment for Count Data
+  venue: Biometrics 65(4)
+  topic: [calibration, discrete outcomes]
+  methodology: Non-randomised PIT
+  findings: PIT for discrete/interval outcomes without randomisation.
+  limitations: "-"
+  support: methods
+  architecture: PIT and coverage for interval-censored war durations.
+  verified: false
+
+- id: graf1999
+  authors: Graf, E.; Schmoor, C.; Sauerbrei, W.; Schumacher, M.
+  year: 1999
+  title: Assessment and Comparison of Prognostic Classification Schemes for Survival Data
+  venue: Statistics in Medicine 18(17-18)
+  topic: [Brier score, censoring]
+  methodology: IPCW Brier score
+  findings: Censoring-aware time-dependent Brier score.
+  limitations: Needs a censoring model.
+  support: methods
+  architecture: Brier scores (we exclude ambiguous rows instead of IPCW; censoring in test sets is administrative and rare).
+  verified: false
+
+- id: harrell1996
+  authors: Harrell, F. E.; Lee, K. L.; Mark, D. B.
+  year: 1996
+  title: "Multivariable Prognostic Models: Issues in Developing Models, Evaluating Assumptions and Adequacy, and Measuring and Reducing Errors"
+  venue: Statistics in Medicine 15(4)
+  topic: [concordance]
+  methodology: Methods review
+  findings: C-index and overfitting control.
+  limitations: "-"
+  support: methods
+  architecture: C-index.
+  verified: false
+
+- id: ward2010
+  authors: Ward, M. D.; Greenhill, B. D.; Bakke, K. M.
+  year: 2010
+  title: "The Perils of Policy by P-Value: Predicting Civil Conflicts"
+  venue: Journal of Peace Research 47(4)
+  topic: [conflict forecasting, out-of-sample]
+  methodology: Out-of-sample evaluation of published models
+  findings: Statistically significant conflict covariates often add little out-of-sample predictive power.
+  limitations: Civil conflict onset, not duration.
+  support: strong
+  architecture: Exactly what our tournament finds for interstate war duration.
+  verified: false
+
+- id: hegre2019_views
+  authors: Hegre, H. et al.
+  year: 2019
+  title: "ViEWS: A Political Violence Early-Warning System"
+  venue: Journal of Peace Research 56(2)
+  topic: [conflict forecasting]
+  methodology: Ensemble forecasting with rolling evaluation
+  findings: Operational monthly conflict forecasts; conflict history is the strongest predictor.
+  limitations: Onset/intensity at sub-national level, not war termination.
+  support: strong
+  architecture: History-dominant predictors consistent with our age-only model winning.
+  verified: false
+
+- id: tetlock2005
+  authors: Tetlock, P. E.
+  year: 2005
+  title: "Expert Political Judgment: How Good Is It? How Can We Know?"
+  venue: Princeton University Press
+  topic: [forecasting, expert judgment]
+  methodology: Long-run forecasting tournament
+  findings: Experts barely beat simple extrapolation; base rates beat narrative.
+  limitations: Question selection.
+  support: strong
+  architecture: Base-rate (reference-class) baselines in the tournament.
+  verified: false
+
+- id: weidmann2016
+  authors: Weidmann, N. B.
+  year: 2016
+  title: A Closer Look at Reporting Bias in Conflict Event Data
+  venue: American Journal of Political Science 60(1)
+  topic: [measurement, reporting bias]
+  methodology: Comparison of media-based and ground-truth event data
+  findings: Media coverage depends on infrastructure; reporting bias is systematic.
+  limitations: Afghanistan-specific.
+  support: moderate
+  architecture: Source-specific bias terms in measurement model.
+  verified: false
+
+- id: lum2013
+  authors: Lum, K.; Price, M. E.; Banks, D.
+  year: 2013
+  title: Applications of Multiple Systems Estimation in Human Rights Research
+  venue: The American Statistician 67(4)
+  topic: [measurement, multiple systems estimation]
+  methodology: Capture-recapture
+  findings: Overlapping lists estimate undocumented events; dependence between lists biases naive estimates.
+  limitations: Needs record-level overlap.
+  support: strong
+  architecture: Root-source deduplication and shared instrument bias.
+  verified: false
+
+- id: little_rubin2002
+  authors: Little, R. J. A.; Rubin, D. B.
+  year: 2002
+  title: Statistical Analysis with Missing Data (2nd ed.)
+  venue: Wiley
+  topic: [missing data]
+  methodology: Textbook
+  findings: MCAR/MAR/MNAR framework.
+  limitations: "-"
+  support: methods
+  architecture: Missing-not-zero rule; MNAR discussed in audit (dramatic estimates more likely published).
+  verified: false
+
+- id: saltelli2008
+  authors: Saltelli, A. et al.
+  year: 2008
+  title: "Global Sensitivity Analysis: The Primer"
+  venue: Wiley
+  topic: [sensitivity analysis]
+  methodology: Textbook
+  findings: Variance-based (Sobol) and screening (Morris) methods.
+  limitations: Assumes independent inputs.
+  support: methods
+  architecture: Sobol/Morris module.
+  verified: false
+
+- id: morris1991
+  authors: Morris, M. D.
+  year: 1991
+  title: Factorial Sampling Plans for Preliminary Computational Experiments
+  venue: Technometrics 33(2)
+  topic: [screening]
+  methodology: Elementary effects
+  findings: Cheap screening of influential inputs.
+  limitations: Qualitative.
+  support: methods
+  architecture: Morris screening.
+  verified: false
+
+- id: un_wpp2024
+  authors: United Nations, Population Division
+  year: 2024
+  title: World Population Prospects 2024
+  venue: UN DESA
+  topic: [demography, dataset]
+  methodology: Cohort-component estimates and projections
+  findings: National population estimates incl. wartime Ukraine (modelled).
+  limitations: Wartime values are projections with strong assumptions about migration.
+  support: dataset
+  architecture: Enters as the World Bank population series with a wide bias prior.
+  verified: false
+
+- id: trebesch2023_kiel
+  authors: Trebesch, C. et al.
+  year: 2023
+  title: "The Ukraine Support Tracker: Which Countries Help Ukraine and How?"
+  venue: Kiel Working Paper 2218
+  topic: [external assistance, dataset]
+  methodology: Dataset of government commitments
+  findings: Tracks military, financial and humanitarian commitments to Ukraine.
+  limitations: Commitments versus disbursements; valuation of in-kind aid.
+  support: dataset
+  architecture: Support driver; cumulative total is a recorded data gap.
+  verified: false

@@ -1,0 +1,116 @@
+# Conditional scenario specifications.
+#
+# Every scenario is a CONDITIONAL experiment: "if these conditions held, what
+# duration distribution follows?" None carries a probability of occurring.
+# The repository has no defensible method for scenario probabilities, so none
+# is assigned (brief, Phase 13).
+#
+# `termination_link` lists assumed effects of structural state on the
+# termination hazard. These effects are NOT estimated from data. A scenario
+# with an empty termination_link changes national conditions only; under the
+# empirically supported model its duration distribution equals the baseline.
+
+- id: baseline
+  title: Continuation of existing attritional conditions
+  assumptions: >
+    Regime dynamics, damage, support and displacement rates stay at their
+    default priors. Termination hazard = the empirical conditional hazard.
+  overrides: {}
+  termination_link: {}
+  evidence: Default priors, docs/registry/assumptions.md. Baseline hazard from the tournament-selected survival model.
+
+- id: disruption
+  title: Major institutional and economic disruption
+  assumptions: >
+    Capital damage doubles, energy/logistics disruption deepens, cohesion target
+    falls by 0.15.
+  overrides: {war_damage: {attrition: 0.06}, mu_A: {attrition: -0.12}, cbar0: 0.45}
+  termination_link: {gamma_c: 1.0}
+  evidence: >
+    RDNA5 reports damage rising from 176 to 195.1 bn USD in 2025 (UKR-DAMAGE-RDNA4/5),
+    i.e. continued destruction. The cohesion-termination link (gamma_c = 1: a 0.1 fall
+    in cohesion raises the hazard about 10%) is an assumption with weak support:
+    the war-termination literature links domestic political change to termination
+    (Goemans 2000; Chiozza & Goemans 2011) but offers no transferable effect size.
+
+- id: aid_up
+  title: Increased international assistance
+  assumptions: Long-run external support level 30% higher; investment responds.
+  overrides: {mu_S: 0.26}
+  termination_link: {}
+  evidence: >
+    Kiel tracker summaries (2026) show European allocations replacing US flows;
+    a current cumulative total is a recorded data gap (UKR-AID-KIEL-CUMULATIVE).
+    No termination link assumed: the literature is split on whether aid to the
+    defender shortens wars (better bargaining position) or lengthens them
+    (sustains resistance).
+
+- id: aid_down
+  title: Reduced international assistance
+  assumptions: Long-run external support 40% lower; more frequent adverse policy shocks.
+  overrides: {mu_S: -0.51, jump_rate_S: 0.6}
+  termination_link: {}
+  evidence: Same gap as aid_up. Direction of any termination effect is contested, so none is assumed.
+
+- id: aid_down_with_link
+  title: Reduced assistance, with an assumed coercive-termination link
+  assumptions: As aid_down, plus the assumption that lower support raises the hazard of termination (gamma_S = -1).
+  overrides: {mu_S: -0.51, jump_rate_S: 0.6}
+  termination_link: {gamma_S: -1.0}
+  evidence: Assumption only. Included to show how much any result depends on this single unestimated coefficient.
+
+- id: severe_contraction
+  title: Severe economic contraction
+  assumptions: Escalation more likely; productivity and capital fall sharply.
+  overrides: {mu_A: {attrition: -0.15, escalation: -0.25}, war_damage: {attrition: 0.07, escalation: 0.12}, Q: [[-0.6, 0.45, 0.15], [0.8, -0.9, 0.1], [0.5, 0.1, -0.6]]}
+  termination_link: {gamma_Y: -1.0}
+  evidence: >
+    2022 real GDP fell 28.8% (UKR-GDPG-SSSU-2022). The output-termination link is assumed.
+
+- id: diplomatic_breakthrough
+  title: Diplomatic breakthrough
+  assumptions: >
+    Transition rate into de-escalation triples; de-escalation is assumed to
+    triple the termination hazard.
+  overrides: {Q: [[-0.75, 0.30, 0.45], [0.80, -0.90, 0.10], [0.20, 0.05, -0.25]]}
+  termination_link: {gamma_regime: {de_escalation: 1.0986}}
+  evidence: >
+    Talks in Abu Dhabi (Nov 2026) produced no general ceasefire
+    (UKR-RUS-CEASEFIRE-2026-11-30). A localized truce around Oleshky ended in early
+    November 2026. The multiplier is an assumption.
+
+- id: stalemate
+  title: Prolonged political stalemate
+  assumptions: De-escalation becomes rarer; the regime stays in attrition longer.
+  overrides: {Q: [[-0.2, 0.15, 0.05], [0.8, -0.9, 0.1], [0.7, 0.1, -0.8]]}
+  termination_link: {gamma_regime: {de_escalation: 1.0986}}
+  evidence: Same link as diplomatic_breakthrough, so the two are comparable; only regime dynamics differ.
+
+- id: return_migration
+  title: Population stabilisation and return migration
+  assumptions: Refugee outflow halves and returns double in every regime.
+  overrides: {regime_demography: {attrition: {outflow: 0.5, return: 2.0}, escalation: {outflow: 1.5, return: 0.6}, de_escalation: {outflow: 0.25, return: 5.0}}}
+  termination_link: {}
+  evidence: >
+    IOM June 2026: 82% of IDPs say they would return only after hostilities end
+    (search summary of UKR-IDP-IOM-GPS-R23), which argues returns are a
+    consequence of termination more than a cause. No termination link.
+
+- id: industrial_recovery
+  title: Industrial recovery
+  assumptions: Investment rate doubles and damage halves.
+  overrides: {invest_rate: 0.12, war_damage: {attrition: 0.015, escalation: 0.04}}
+  termination_link: {}
+  evidence: No direct evidence; GDP growth slowed from 5.5% (2023) to 1.8% (2025).
+
+- id: leadership_change
+  title: Change in political leadership
+  assumptions: >
+    Represented as a one-off shift in cohesion and an assumed doubling of the
+    hazard for the first year. The model has no leader-level data.
+  overrides: {cbar0: 0.5}
+  termination_link: {gamma_c: 2.0}
+  evidence: >
+    Leader change predicts war termination in the historical literature
+    (Goemans 2000; Croco 2011), but those effects concern belligerent leaders
+    culpable for the war and are not directly transferable. Assumption.

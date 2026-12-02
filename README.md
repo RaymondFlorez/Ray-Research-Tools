@@ -29,6 +29,12 @@ Research tooling for the Alphalytica / Grand Chessboard platform.
 |---|---|
 | [`canvas-demo`](apps/canvas-demo) | A runnable canvas, ink surface and two-client collaboration demo, driven by the packages above, each with a headless-Chromium harness. |
 
+## Python research projects
+
+| Project | Description |
+|---|---|
+| [`alphalytica`](alphalytica) | Probabilistic forecasting of interstate war duration and national conditions (Russia-Ukraine case study): provenance-tracked evidence, Bayesian survival and measurement models, regime models, SDE simulator, rolling-origin validation tournament, immutable forecast ledger. |
+
 ## Development
 
 ```bash

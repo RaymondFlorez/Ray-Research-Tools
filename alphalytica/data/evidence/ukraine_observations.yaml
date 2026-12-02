@@ -1,0 +1,461 @@
+# Contemporary evidence for Ukraine, national level.
+#
+# Acquisition note (2026-12-02): the environment's network policy blocks the
+# primary APIs (api.worldbank.org, api.unhcr.org, ucdpapi.pcr.uu.se, imf.org,
+# dtm.iom.int, ifw-kiel.de, sdmx.oecd.org). Values below marked
+# web_transcribed were read from web search results pointing at the listed
+# URLs. They were NOT machine-parsed from the source documents, and the
+# measurement model gives them wider error priors for that reason. Each one
+# should be re-verified against the primary document when the hosts are
+# reachable; the live connectors in alphalytica.ingest.live do that.
+#
+# root_source groups reports that derive from one original measurement. The
+# measurement model collapses each root to a single likelihood term.
+
+- obs_id: UKR-POPGCT-PTUKHA-2026H1
+  variable: population_gct_resident
+  country: UKR
+  coverage: government-controlled territory, residents present
+  period_start: 2026-06-30
+  period_end: 2026-06-30
+  published: 2026-10-22
+  retrieved: 2026-12-02
+  source: Ukrainska Pravda report of Ptukha Institute statement (E. Libanova)
+  root_source: Ptukha Institute / SSSU population estimate (mobile operator + registers)
+  url: https://www.pravda.com.ua/eng/news/2026/10/22/8059280/
+  method: Estimate combining mobile-operator subscriber data and state registers.
+  units: persons
+  value: 28500000
+  revisions:
+    - revised_on: 2026-10-22
+      previous_value: 29000000
+      note: July 2026 joint SSSU/Institute figure of about 29 million revised down by about 0.5 million; attributed mainly to emigration.
+  limitations: Method details not published in the report; mobile data miss people without phones and double-count multi-SIM users.
+  reliability: academic_estimate
+  acquisition: web_transcribed
+
+- obs_id: UKR-POPGCT-PTUKHA-2026-02
+  variable: population_gct_resident
+  country: UKR
+  coverage: government-controlled territory, residents present
+  period_start: 2026-02-01
+  period_end: 2026-02-28
+  retrieved: 2026-12-02
+  source: Ptukha Institute estimate as summarised in search results (LB.ua interview with E. Libanova)
+  root_source: Ptukha Institute / SSSU population estimate (mobile operator + registers)
+  url: https://en.lb.ua/news/2026/04/25/37894_ella_libanova_ukraines.html
+  method: Same institutional method as the mid-2026 estimate; earlier vintage.
+  units: persons
+  value: 29000000
+  limitations: Same root as UKR-POPGCT-PTUKHA-2026H1 at a different period; not independent of it.
+  reliability: academic_estimate
+  acquisition: web_transcribed
+
+- obs_id: UKR-POPGCT-GLADUN-2026-01
+  variable: population_gct_resident
+  country: UKR
+  coverage: government-controlled territory
+  period_start: 2026-01-01
+  period_end: 2026-01-01
+  retrieved: 2026-12-02
+  source: O. Gladun (demographer) estimate, as summarised in search results
+  root_source: Gladun independent estimate
+  url: https://censor.net/en/tag/3585/population
+  method: Demographer's estimate; method not stated in the summary.
+  units: persons
+  value: 28000000
+  limitations: Exact publication date and method unknown; summary says 'about 28 million'.
+  reliability: academic_estimate
+  acquisition: web_transcribed
+
+- obs_id: UKR-POPGCT-FORBES-2025-11
+  variable: population_gct_resident
+  country: UKR
+  coverage: government-controlled territory
+  period_start: 2025-11-01
+  period_end: 2025-11-30
+  published: 2025-11-30
+  retrieved: 2026-12-02
+  source: Forbes Ukraine analysis, as summarised in search results
+  root_source: Forbes Ukraine analysis
+  url: https://ukranews.com/en/amp/news/1141406-population-in-ukraine-much-smaller-than-thought-british-reporter-reveals-strange-data
+  method: Media analysis combining public indicators; method not stated in the summary.
+  units: persons
+  value: 30500000
+  limitations: Publication day approximate (month known). Media analysis, not a statistical estimate.
+  reliability: media_analysis
+  acquisition: web_transcribed
+
+- obs_id: UKR-POPGCT-ULIUTIN-2026
+  variable: population_gct_resident
+  country: UKR
+  coverage: government-controlled territory
+  period_start: 2026-01-01
+  period_end: 2026-05-31
+  published: 2026-05-31
+  retrieved: 2026-12-02
+  source: Minister D. Uliutin statement, discussed in a May 2026 commentary
+  root_source: Uliutin ministerial statement
+  url: https://steady.page/whatsoneurmind/posts/48354be8-5350-468d-b3e1-18d515416362
+  method: Undisclosed. A range was stated; value is our midpoint of that range.
+  units: persons
+  value: 23500000
+  interval: {lower: 22000000, upper: 25000000}
+  limitations: Basis could not be verified. Range midpoint computed by us, not stated by the source.
+  reliability: government_claim
+  acquisition: web_transcribed
+
+- obs_id: UKR-REFUGEES-UNHCR-2025-12
+  variable: refugees_abroad_recorded
+  country: UKR
+  coverage: refugees from Ukraine recorded globally
+  period_start: 2025-12-31
+  period_end: 2025-12-31
+  published: 2026-01-15
+  retrieved: 2026-12-02
+  source: UNHCR 2026 plans and financial requirements (Ukraine situation), per search summary
+  root_source: UNHCR Operational Data Portal, Ukraine refugee situation
+  url: https://data.unhcr.org/en/documents/download/120716
+  method: Aggregation of host-country registrations (temporary protection and asylum).
+  units: persons
+  value: 5860000
+  limitations: Registrations, not presence; people who moved on or returned may remain registered. UNHCR revised its explanatory note in November 2025, so pre- and post-revision figures may not share a definition (Russia's inclusion in particular). Publication day approximate.
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-REFUGEES-UNHCR-2025-09
+  variable: refugees_abroad_recorded
+  country: UKR
+  coverage: refugees from Ukraine recorded globally
+  period_start: 2025-09-01
+  period_end: 2025-09-30
+  published: 2025-09-30
+  retrieved: 2026-12-02
+  source: UNHCR Ukraine emergency page, per search summary
+  root_source: UNHCR Operational Data Portal, Ukraine refugee situation
+  url: https://www.unhcr.org/ukraine-emergency
+  method: Aggregation of host-country registrations.
+  units: persons
+  value: 5750000
+  limitations: Pre-dates the November 2025 revision of the explanatory note.
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-REFUGEES-MINECON-2026-04
+  variable: refugees_abroad_recorded
+  country: UKR
+  coverage: refugees from Ukraine abroad excluding Russia
+  period_start: 2026-04-30
+  period_end: 2026-04-30
+  published: 2026-05-15
+  retrieved: 2026-12-02
+  source: Ministry of Economy monitoring, reported by Interfax-Ukraine
+  root_source: UNHCR Operational Data Portal, Ukraine refugee situation
+  url: https://en.interfax.com.ua/news/general/1186730.html
+  method: Ministry compilation; appears to rest on UNHCR host-country figures.
+  units: persons
+  value: 5762000
+  limitations: Likely derived from UNHCR, so not independent of it; excludes Russia. Publication day approximate.
+  reliability: government_claim
+  acquisition: web_transcribed
+
+- obs_id: UKR-IDP-IOM-GPS-R23
+  variable: idps
+  country: UKR
+  coverage: internally displaced persons, government-controlled territory
+  period_start: 2026-04-23
+  period_end: 2026-06-30
+  published: 2026-08-01
+  retrieved: 2026-12-02
+  source: IOM General Population Survey, reported by Interfax-Ukraine
+  root_source: IOM General Population Survey round (Apr-Jun 2026)
+  instrument: IOM General Population Survey
+  url: https://en.interfax.com.ua/news/general/1188978.html
+  method: Nationally representative phone survey extrapolated to the population.
+  units: persons
+  value: 3900000
+  limitations: Survey estimate; depends on the population denominator used for extrapolation. Publication day approximate.
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-IDP-IOM-GPS-R22
+  variable: idps
+  country: UKR
+  coverage: internally displaced persons, government-controlled territory
+  period_start: 2025-12-01
+  period_end: 2026-01-31
+  published: 2026-01-31
+  retrieved: 2026-12-02
+  source: IOM General Population Survey round 22 (Dec 2025), via ReliefWeb
+  root_source: IOM General Population Survey round 22
+  instrument: IOM General Population Survey
+  url: https://reliefweb.int/report/ukraine/ukraine-internal-displacement-report-general-population-survey-round-22-december-2025
+  method: Nationally representative phone survey extrapolated to the population.
+  units: persons
+  value: 3700000
+  limitations: Rounded in the summary.
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-IDP-UNHCRPORTAL-2026-08
+  variable: idps
+  country: UKR
+  coverage: internally displaced persons
+  period_start: 2025-12-01
+  period_end: 2026-01-31
+  published: 2026-08-26
+  retrieved: 2026-12-02
+  source: UNHCR data portal country page, citing IOM
+  root_source: IOM General Population Survey round 22
+  instrument: IOM General Population Survey
+  url: https://data.unhcr.org/en/country/ukr
+  method: Republication of an IOM estimate.
+  units: persons
+  value: 3646000
+  limitations: Derivative of IOM; which round is not stated in the summary. Assigned to round 22 because the figure is closer to it, so its period is round 22's fieldwork period. Not independent evidence; deduplicated against UKR-IDP-IOM-GPS-R22.
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-GDPG-SSSU-2022
+  variable: real_gdp_growth
+  country: UKR
+  coverage: national accounts, government-controlled territory
+  period_start: 2022-01-01
+  period_end: 2022-12-31
+  retrieved: 2026-12-02
+  source: State Statistics Service of Ukraine, per Kyiv Post
+  root_source: SSSU national accounts
+  url: https://www.kyivpost.com/post/50412
+  method: Official national accounts.
+  units: percent
+  value: -28.8
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-GDPG-SSSU-2023
+  variable: real_gdp_growth
+  country: UKR
+  coverage: national accounts, government-controlled territory
+  period_start: 2023-01-01
+  period_end: 2023-12-31
+  retrieved: 2026-12-02
+  source: State Statistics Service of Ukraine, per Kyiv Post
+  root_source: SSSU national accounts
+  url: https://www.kyivpost.com/post/50412
+  method: Official national accounts.
+  units: percent
+  value: 5.5
+  revisions:
+    - revised_on: 2025-03-01
+      previous_value: 5.3
+      note: Preliminary 5.3 revised to 5.5. Revision date approximate.
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-GDPG-SSSU-2024
+  variable: real_gdp_growth
+  country: UKR
+  coverage: national accounts, government-controlled territory
+  period_start: 2024-01-01
+  period_end: 2024-12-31
+  retrieved: 2026-12-02
+  source: State Statistics Service of Ukraine, per Interfax-Ukraine and Kyiv Post
+  root_source: SSSU national accounts
+  url: https://en.interfax.com.ua/news/economic/1060192-amp.html
+  method: Official national accounts.
+  units: percent
+  value: 3.2
+  revisions:
+    - revised_on: 2025-12-01
+      previous_value: 2.9
+      note: First estimate 2.9 later revised to 3.2. Revision date approximate.
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-GDPG-SSSU-2025
+  variable: real_gdp_growth
+  country: UKR
+  coverage: national accounts, government-controlled territory
+  period_start: 2025-01-01
+  period_end: 2025-12-31
+  published: 2026-03-01
+  retrieved: 2026-12-02
+  source: SSSU preliminary estimate (matches NBU January 2026 Inflation Report)
+  root_source: SSSU national accounts
+  url: https://bank.gov.ua/en/news/all/komentar-natsionalnogo-banku-schodo-zmini-realnogo-vvp-u-2025-rotsi
+  method: Preliminary official estimate.
+  units: percent
+  value: 1.8
+  limitations: Preliminary. Publication day approximate.
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-GDPG-MINECON-2025
+  variable: real_gdp_growth
+  country: UKR
+  coverage: national accounts, government-controlled territory
+  period_start: 2025-01-01
+  period_end: 2025-12-31
+  published: 2026-01-16
+  retrieved: 2026-12-02
+  source: Ministry of Economy early estimate, per Ukrainska Pravda
+  root_source: Ministry of Economy flash estimate
+  url: https://www.pravda.com.ua/eng/news/2026/01/16/8016474
+  method: Ministry flash estimate from high-frequency indicators.
+  units: percent
+  value: 2.2
+  limitations: Superseded by SSSU preliminary 1.8.
+  reliability: government_claim
+  acquisition: web_transcribed
+
+- obs_id: UKR-CPI-2022
+  variable: cpi_inflation_dec_yoy
+  country: UKR
+  coverage: national CPI
+  period_start: 2022-12-01
+  period_end: 2022-12-31
+  published: 2023-01-10
+  retrieved: 2026-12-02
+  source: Ministry of Economy / SSSU
+  root_source: SSSU CPI
+  url: https://www.kmu.gov.ua/en/news/spozhyvcha-infliatsiia-za-pidsumkamy-2022-roku-stanovyla-266-tse-suttievo-menshe-prohnoziv
+  method: Official CPI.
+  units: percent
+  value: 26.6
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-CPI-2023
+  variable: cpi_inflation_dec_yoy
+  country: UKR
+  coverage: national CPI
+  period_start: 2023-12-01
+  period_end: 2023-12-31
+  retrieved: 2026-12-02
+  source: National Bank of Ukraine commentary
+  root_source: SSSU CPI
+  url: https://bank.gov.ua/en/news/all/komentar-natsionalnogo-banku-schodo-rivnya-inflyatsiyi-u-2023-rotsi
+  method: Official CPI.
+  units: percent
+  value: 5.1
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-CPI-2024
+  variable: cpi_inflation_dec_yoy
+  country: UKR
+  coverage: national CPI
+  period_start: 2024-12-01
+  period_end: 2024-12-31
+  retrieved: 2026-12-02
+  source: National Bank of Ukraine commentary
+  root_source: SSSU CPI
+  url: https://bank.gov.ua/en/news/all/komentar-natsionalnogo-banku-schodo-rivnya-inflyatsiyi-u-2024-rotsi
+  method: Official CPI.
+  units: percent
+  value: 12.0
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-CPI-2025
+  variable: cpi_inflation_dec_yoy
+  country: UKR
+  coverage: national CPI
+  period_start: 2025-12-01
+  period_end: 2025-12-31
+  retrieved: 2026-12-02
+  source: Ukrinform
+  root_source: SSSU CPI
+  url: https://www.ukrinform.net/rubric-economy/4079305-ukraines-inflation-rate-reached-8-in-2025.html
+  method: Official CPI.
+  units: percent
+  value: 8.0
+  reliability: official_statistic
+  acquisition: web_transcribed
+
+- obs_id: UKR-DAMAGE-RDNA4
+  variable: direct_damage_cumulative
+  country: UKR
+  coverage: whole country, cumulative since 2022-02-24
+  period_start: 2022-02-24
+  period_end: 2024-12-31
+  published: 2025-02-25
+  retrieved: 2026-12-02
+  source: World Bank, Government of Ukraine, EU, UN (RDNA4)
+  root_source: RDNA4
+  url: https://www.worldbank.org/en/news/press-release/2025/02/25/updated-ukraine-recovery-and-reconstruction-needs-assessment-released
+  method: Sector-by-sector damage assessment at replacement cost.
+  units: billion USD
+  value: 176
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-DAMAGE-RDNA5
+  variable: direct_damage_cumulative
+  country: UKR
+  coverage: whole country, cumulative since 2022-02-24
+  period_start: 2022-02-24
+  period_end: 2025-12-31
+  published: 2026-02-23
+  retrieved: 2026-12-02
+  source: World Bank, Government of Ukraine, EU, UN (RDNA5)
+  root_source: RDNA5
+  url: https://www.worldbank.org/en/news/press-release/2026/02/23/updated-ukraine-recovery-and-reconstruction-needs-assessment-released
+  method: Sector-by-sector damage assessment at replacement cost.
+  units: billion USD
+  value: 195.1
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-NEEDS-RDNA5
+  variable: reconstruction_needs_10y
+  country: UKR
+  coverage: whole country, needs 2026-2035
+  period_start: 2026-01-01
+  period_end: 2035-12-31
+  published: 2026-02-23
+  retrieved: 2026-12-02
+  source: World Bank, Government of Ukraine, EU, UN (RDNA5)
+  root_source: RDNA5
+  url: https://www.worldbank.org/en/news/press-release/2026/02/23/updated-ukraine-recovery-and-reconstruction-needs-assessment-released
+  method: Costed recovery and reconstruction needs.
+  units: billion USD
+  value: 587.7
+  reliability: international_agency
+  acquisition: web_transcribed
+
+- obs_id: UKR-RUS-CEASEFIRE-2026-11-30
+  variable: general_ceasefire_in_force
+  country: UKR
+  coverage: Russia-Ukraine interstate conflict (UCDP 13243)
+  period_start: 2026-11-30
+  period_end: 2026-11-30
+  published: 2026-11-30
+  retrieved: 2026-12-02
+  source: Censor.net report of S. Lavrov statement; Semafor and Japan Times reporting on Abu Dhabi talks
+  root_source: News reporting, late November 2026
+  url: https://censor.net/en/news/4036198/russia-will-not-cease-hostilities-during-negotiations-on-ukraine-lavrov
+  method: Event status from news reporting. 0 means no general ceasefire in force (a real zero, not missing).
+  units: indicator
+  value: 0
+  limitations: A localized truce around Oleshky (Kherson) ended in early November 2026. Status after 2026-11-30 unverified.
+  reliability: media_analysis
+  acquisition: web_transcribed
+
+- obs_id: UKR-AID-KIEL-CUMULATIVE
+  variable: external_aid_allocated_cumulative
+  country: UKR
+  coverage: all donors, military + financial + humanitarian
+  period_start: 2022-01-24
+  period_end: 2026-06-30
+  published: 2026-08-13
+  retrieved: 2026-12-02
+  source: Kiel Institute Ukraine Support Tracker (latest update covering to June 2026)
+  root_source: Kiel Ukraine Support Tracker
+  url: https://nachrichten.idw-online.de/2026/08/13/ukraine-support-tracker-europe-leads-on-aid-us-weapons-remain-key
+  method: Tracks government-to-government commitments and allocations.
+  units: billion EUR
+  value: null
+  limitations: DATA GAP. The accessible summaries give flows, not a current cumulative total, and the tracker download (ifw-kiel.de) is blocked here. Recorded as missing, not zero.
+  reliability: academic_estimate
+  acquisition: web_transcribed
