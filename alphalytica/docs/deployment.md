@@ -14,7 +14,7 @@ manifests; `alphalytica.provenance.store.verify()` must return `[]`.
 ## Reproduce results
 
 ```bash
-pytest -q                                  # 39 tests, ~25 s
+pytest -q                                  # 43 tests, ~25 s
 python experiments/run_tournament.py       # ~13 min on 4 CPUs -> results/tournament_*
 python experiments/run_ukraine.py          # ~25-40 min -> results/ukraine_forecast.json etc., appends to ledger
 python -m alphalytica.dashboard.build      # -> dashboard/index.html (static, self-contained)

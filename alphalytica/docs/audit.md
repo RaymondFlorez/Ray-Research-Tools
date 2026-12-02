@@ -18,6 +18,19 @@ precision or scope). "Status" says what was done.
 
 ## B. Serious limitations
 
+0a. **The headline model is biased short on running wars.** Conditional-forecast PIT for the Weibull has
+   mean 0.62, with 36% of mass in the top quintile. Log-logistic is 0.56 and lognormal 0.58. The selection
+   rule picked the model with the best log score, and that model is not the best calibrated. This was found
+   after the rule was fixed. We kept the rule and disclose the bias instead of switching models after
+   seeing results. Correctable: pre-register a calibration constraint, or recalibrate (e.g. a PIT-based
+   isotonic map fitted within the tournament) and test it in a nested tournament.
+0. **The model was wrong about this war early on.** In a replay seeded with only pre-2022 information, the
+   headline model gave 0.80 for the war ending within two years at 2022-03-24, and 0.71 at 2022-12-01. On
+   the 52 replay forecasts that have resolved, the mean Brier score is 0.46 at 2 years and 0.66 at 3 years,
+   worse than a flat 0.5 forecast (0.25). There is one war, so the effective sample size is 1, and this cannot
+   reject the model. It is the strongest available evidence for concern A6, and the paper and public report
+   lead with it.
+
 1. **Thin tail of the reference class.** Few interstate wars lasted more than 4-5 years: the Iran-Iraq war,
    the Vietnam war, the world wars, the Paraguayan war and a few others. The conditional forecast at the
    current age therefore extrapolates the fitted Weibull shape from shorter wars. The parametric families
@@ -28,26 +41,30 @@ precision or scope). "Status" says what was done.
 3. **Tournament power.** There are 39 wars in the pooled conditional test windows and 7 in the UCDP-only
    ones. Confidence intervals on the score differences between the three best families include zero.
    Weibull, lognormal and log-logistic are statistically indistinguishable on onset forecasts.
-4. **Coverage.** The headline Weibull's 80% intervals covered 74% of outcomes and its 50% intervals 43%.
+4. **Bayesian prior predictive check.** The default competing-risk prior implies a median war duration of
+   0.24 years (90%: 0.04-1.24), which is shorter than the historical median. The likelihood dominates: the
+   long-war and short-war prior variants move P(end ≤ 2y) by under 4 points, and the wide prior by 6.5.
+   Correctable: recentre α_k on log 6 (three causes share the hazard).
+5. **Coverage.** The headline Weibull's 80% intervals covered 74% of outcomes and its 50% intervals 43%.
    Both fall short, so the intervals are mildly too narrow. Lognormal and log-logistic are closer to nominal
    coverage but lose on log score.
-5. **Measurement model identification.**
+6. **Measurement model identification.**
    - There is no gold-standard count, so instrument biases are identified only relative to each other and
      to their priors.
    - The prewar occupied share contracts by only 0.28 (the posterior is nearly the prior).
    - The UNHCR refugee figure is the only independent refugee instrument. Its bias is therefore set by its
      prior, and the posterior refugee stock is wide: 4.9M, with a 90% interval of 1.5 to 10.7M. Dropping
      UNHCR returns the refugee estimate to its prior.
-6. **Web-transcribed inputs.** All 26 Ukrainian observations were transcribed from web search results. A
+7. **Web-transcribed inputs.** All 26 Ukrainian observations were transcribed from web search results. A
    transcription error would propagate. Each record carries its URL for checking.
-7. **Unvalidated structural simulator.**
+8. **Unvalidated structural simulator.**
    - Economy, support and cohesion dynamics, and the regime CTMC, are not fitted to data. The regime CTMC is
      not linked to the UCDP regime models.
    - Their outputs (population, output, cohesion paths) are illustrations of the stated assumptions, not
      forecasts.
    - The demographic flow rates are assumptions, chosen so their order of magnitude matches the measured
      stocks.
-8. **Sequential updating has only one observation type.** The only observation the duration model can use
+9. **Sequential updating has only one observation type.** The only observation the duration model can use
    is "the war is still going". News about negotiations, economics or support does not move the duration
    forecast unless an analyst turns on an assumed link. This is deliberate (no validated link exists), but
    it means the ledger revisions are mechanical ageing of the war.
@@ -78,9 +95,9 @@ precision or scope). "Status" says what was done.
   0.0638 for EM and 0.0626 for Milstein, against 0.0625 in theory.
 * Demography: exact conservation (error 0). With constant hazard the simulated termination fraction is
   0.716, against 0.713 in theory.
-* MCMC: survival competing-risk fits had 0-5 divergences and R-hat ≤ 1.012. The measurement model had 0
+* MCMC: Ukraine competing-risk fit had 0 divergences, R-hat 1.002, bulk ESS ≥ 1,470; tournament refits 0-5 divergences, R-hat ≤ 1.012. The measurement model had 0
   divergences, R-hat 1.006 and bulk ESS ≥ 884.
-* Test suite: 42 tests pass.
+* Test suite: 43 tests pass.
 
 ## E. What would change the conclusions
 

@@ -39,7 +39,7 @@ statistical APIs. `python -m alphalytica.ingest.live` re-runs the probe.
 | World Bank WDI (population, GDP) | api.worldbank.org | blocked | datahub GitHub mirror (machine-read) |
 | UNHCR refugee data | api.unhcr.org | blocked | web-transcribed values with URLs (`data/evidence/ukraine_observations.yaml`) |
 | IOM DTM, Ukrstat, NBU, IMF, Kiel tracker, RDNA | various | blocked | web-transcribed headline values with URLs; Kiel cumulative total recorded as missing |
-| ACLED, GDELT | — | not used | out of scope (event-level, operationally sensitive) |
+| ACLED, GDELT | n/a | not used | out of scope (event-level, operationally sensitive) |
 
 Consequences:
 * Historical data are at **year resolution** for COW (interval censored) and mixed date precision for UCDP.

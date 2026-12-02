@@ -26,7 +26,7 @@ lognormal perturbation (`demography.sample_params`, CV 0.3).
 | A-HIS-2 | UCDP date-precision codes → interval widths | `PRECISION_WIDTH_YEARS` | UCDP codebook semantics (from model knowledge) | none |
 | A-HIS-3 | Simultaneous UCDP dyads merged within 31 days when sharing a state | 31 days | Avoids counting one war several times | none |
 | A-UKR-1 | Russia-Ukraine war start | 2022-02-24 (alternative: 2014-04) | Full-scale invasion; 2014 start reported as sensitivity | `start_2014` forecast |
-| A-UKR-2 | War ongoing at | 2026-11-30 | Ceasefire indicator observation | — |
+| A-UKR-2 | War ongoing at | 2026-11-30 | Ceasefire indicator observation | n/a |
 | A-MEA-1 | Instrument bias priors by reliability class | `BIAS_SD` in `measurement/model.py` | Judgement; WPP widened to 0.15 because wartime values are projections | leave-one-instrument-out |
 | A-MEA-2 | Student-t(3) innovations on latent log population | df=3 | Allows abrupt 2022 shift; t(2) did not converge | none |
 
