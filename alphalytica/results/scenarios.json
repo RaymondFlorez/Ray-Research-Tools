@@ -1,0 +1,1065 @@
+[
+ {
+  "id": "baseline",
+  "title": "Continuation of existing attritional conditions",
+  "assumptions": "Regime dynamics, damage, support and displacement rates stay at their default priors. Termination hazard = the empirical conditional hazard.",
+  "evidence": "Default priors, docs/registry/assumptions.md. Baseline hazard from the tournament-selected survival model.",
+  "overrides": {},
+  "termination_link": {},
+  "link_assumed": false,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.16675,
+  "p_end_0.5y_mcse": 0.005893734756077847,
+  "p_end_1y": 0.3135,
+  "p_end_1y_mcse": 0.007335150816445426,
+  "p_end_2y": 0.515,
+  "p_end_2y_mcse": 0.00790213578724132,
+  "p_end_3y": 0.645,
+  "p_end_3y_mcse": 0.007565959952312727,
+  "p_end_5y": 0.79525,
+  "p_end_5y_mcse": 0.006380192738076178,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.833333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.0277843665,
+   "mean_mcse": 0.03742382509665088,
+   "q0.05": 22.89083055,
+   "q0.05_mcse": 0.10367437703503828,
+   "q0.5": 27.1628575,
+   "q0.5_mcse": 0.04532542235743192,
+   "q0.95": 30.72097005,
+   "q0.95_mcse": 0.0699471770533016
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.8992226285,
+   "mean_mcse": 0.04172170399580606,
+   "q0.05": 2.2700308500000004,
+   "q0.05_mcse": 0.06174766482240898,
+   "q0.5": 5.47154,
+   "q0.5_mcse": 0.046573363967572584,
+   "q0.95": 10.665769699999998,
+   "q0.95_mcse": 0.14232091235000616
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.597898620749998,
+   "mean_mcse": 0.024220322143849237,
+   "q0.05": 14.892807,
+   "q0.05_mcse": 0.071410623717598,
+   "q0.5": 17.6948075,
+   "q0.5_mcse": 0.02934345338013087,
+   "q0.95": 19.946946599999997,
+   "q0.95_mcse": 0.04211458107863188
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8534423864961809,
+   "mean_mcse": 0.0008720044055535362,
+   "q0.05": 0.7566324174712391,
+   "q0.05_mcse": 0.002174398916400481,
+   "q0.5": 0.8551738338300656,
+   "q0.5_mcse": 0.0010296255413925644,
+   "q0.95": 0.9432120222561521,
+   "q0.95_mcse": 0.001827247754562937
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5791733458523554,
+   "mean_mcse": 0.0012472210087434142,
+   "q0.05": 0.4489240553221254,
+   "q0.05_mcse": 0.0027628456572084854,
+   "q0.5": 0.579183839271577,
+   "q0.5_mcse": 0.0016558642012664908,
+   "q0.95": 0.7068686877656298,
+   "q0.95_mcse": 0.0023966193847951823
+  },
+  "regime_share_3y": {
+   "attrition": 0.616,
+   "escalation": 0.2135,
+   "de_escalation": 0.1705
+  },
+  "delta_p_end_2y_vs_baseline": 0.0
+ },
+ {
+  "id": "disruption",
+  "title": "Major institutional and economic disruption",
+  "assumptions": "Capital damage doubles, energy/logistics disruption deepens, cohesion target falls by 0.15.",
+  "evidence": "RDNA5 reports damage rising from 176 to 195.1 bn USD in 2025 (UKR-DAMAGE-RDNA4/5), i.e. continued destruction. The cohesion-termination link (gamma_c = 1: a 0.1 fall in cohesion raises the hazard about 10%) is an assumption with weak support: the war-termination literature links domestic political change to termination (Goemans 2000; Chiozza & Goemans 2011) but offers no transferable effect size.",
+  "overrides": {
+   "war_damage": {
+    "attrition": 0.06
+   },
+   "mu_A": {
+    "attrition": -0.12
+   },
+   "cbar0": 0.45
+  },
+  "termination_link": {
+   "gamma_c": 1.0
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.176,
+  "p_end_0.5y_mcse": 0.006021295541658788,
+  "p_end_1y": 0.32425,
+  "p_end_1y_mcse": 0.007401215060718071,
+  "p_end_2y": 0.5245,
+  "p_end_2y_mcse": 0.007896197660899834,
+  "p_end_3y": 0.6725,
+  "p_end_3y_mcse": 0.0074203057551559155,
+  "p_end_5y": 0.82625,
+  "p_end_5y_mcse": 0.005990845881426094,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.083333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.0482076485,
+   "mean_mcse": 0.03730777416760085,
+   "q0.05": 22.91755155,
+   "q0.05_mcse": 0.10358977594947999,
+   "q0.5": 27.207742,
+   "q0.5_mcse": 0.04534478480206194,
+   "q0.95": 30.707624149999994,
+   "q0.95_mcse": 0.06988240175094232
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.88296486,
+   "mean_mcse": 0.041768657998035336,
+   "q0.05": 2.2677384,
+   "q0.05_mcse": 0.060759766663712,
+   "q0.5": 5.4609195,
+   "q0.5_mcse": 0.04579053154777042,
+   "q0.95": 10.691394749999997,
+   "q0.95_mcse": 0.15712229661446372
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.610510155249997,
+   "mean_mcse": 0.02413990866279278,
+   "q0.05": 14.957379600000001,
+   "q0.05_mcse": 0.06389718539908083,
+   "q0.5": 17.7152345,
+   "q0.5_mcse": 0.02877145751435191,
+   "q0.95": 19.97320755,
+   "q0.95_mcse": 0.04327201497708833
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.7978828823908564,
+   "mean_mcse": 0.0008935756053724921,
+   "q0.05": 0.7203946790919903,
+   "q0.05_mcse": 0.0013672077167383217,
+   "q0.5": 0.7889145403624107,
+   "q0.5_mcse": 0.000889645233091441,
+   "q0.95": 0.912244760094351,
+   "q0.95_mcse": 0.0030536252228820647
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.43055063013030953,
+   "mean_mcse": 0.001238259705824941,
+   "q0.05": 0.30399478328260254,
+   "q0.05_mcse": 0.002278438033525107,
+   "q0.5": 0.4310321068147285,
+   "q0.5_mcse": 0.001605512000950917,
+   "q0.95": 0.5625707879767445,
+   "q0.95_mcse": 0.0025746840181614097
+  },
+  "regime_share_3y": {
+   "attrition": 0.5975,
+   "escalation": 0.2275,
+   "de_escalation": 0.175
+  },
+  "delta_p_end_2y_vs_baseline": 0.009499999999999953
+ },
+ {
+  "id": "aid_up",
+  "title": "Increased international assistance",
+  "assumptions": "Long-run external support level 30% higher; investment responds.",
+  "evidence": "Kiel tracker summaries (2026) show European allocations replacing US flows; a current cumulative total is a recorded data gap (UKR-AID-KIEL-CUMULATIVE). No termination link assumed: the literature is split on whether aid to the defender shortens wars (better bargaining position) or lengthens them (sustains resistance).",
+  "overrides": {
+   "mu_S": 0.26
+  },
+  "termination_link": {},
+  "link_assumed": false,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.16675,
+  "p_end_0.5y_mcse": 0.005893734756077847,
+  "p_end_1y": 0.3135,
+  "p_end_1y_mcse": 0.007335150816445426,
+  "p_end_2y": 0.515,
+  "p_end_2y_mcse": 0.00790213578724132,
+  "p_end_3y": 0.645,
+  "p_end_3y_mcse": 0.007565959952312727,
+  "p_end_5y": 0.79525,
+  "p_end_5y_mcse": 0.006380192738076178,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.833333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.0277843665,
+   "mean_mcse": 0.03742382509665088,
+   "q0.05": 22.89083055,
+   "q0.05_mcse": 0.10367437703503828,
+   "q0.5": 27.1628575,
+   "q0.5_mcse": 0.04532542235743192,
+   "q0.95": 30.72097005,
+   "q0.95_mcse": 0.0699471770533016
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.8992226285,
+   "mean_mcse": 0.04172170399580606,
+   "q0.05": 2.2700308500000004,
+   "q0.05_mcse": 0.06174766482240898,
+   "q0.5": 5.47154,
+   "q0.5_mcse": 0.046573363967572584,
+   "q0.95": 10.665769699999998,
+   "q0.95_mcse": 0.14232091235000616
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.597898620749998,
+   "mean_mcse": 0.024220322143849237,
+   "q0.05": 14.892807,
+   "q0.05_mcse": 0.071410623717598,
+   "q0.5": 17.6948075,
+   "q0.5_mcse": 0.02934345338013087,
+   "q0.95": 19.946946599999997,
+   "q0.95_mcse": 0.04211458107863188
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8579385351456259,
+   "mean_mcse": 0.0008766940102034289,
+   "q0.05": 0.7608550834782131,
+   "q0.05_mcse": 0.002177236321960425,
+   "q0.5": 0.8597569233184937,
+   "q0.5_mcse": 0.0010349465373190258,
+   "q0.95": 0.9481308139900745,
+   "q0.95_mcse": 0.001833038530954744
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.6213926574298195,
+   "mean_mcse": 0.0012315515552686566,
+   "q0.05": 0.49161284769889646,
+   "q0.05_mcse": 0.0028178956024128205,
+   "q0.5": 0.6220635897622508,
+   "q0.5_mcse": 0.0016359262792987733,
+   "q0.95": 0.7462961579343456,
+   "q0.95_mcse": 0.0022936107822388563
+  },
+  "regime_share_3y": {
+   "attrition": 0.616,
+   "escalation": 0.2135,
+   "de_escalation": 0.1705
+  },
+  "delta_p_end_2y_vs_baseline": 0.0
+ },
+ {
+  "id": "aid_down",
+  "title": "Reduced international assistance",
+  "assumptions": "Long-run external support 40% lower; more frequent adverse policy shocks.",
+  "evidence": "Same gap as aid_up. Direction of any termination effect is contested, so none is assumed.",
+  "overrides": {
+   "mu_S": -0.51,
+   "jump_rate_S": 0.6
+  },
+  "termination_link": {},
+  "link_assumed": false,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.1615,
+  "p_end_0.5y_mcse": 0.005818456625257251,
+  "p_end_1y": 0.301,
+  "p_end_1y_mcse": 0.0072525685105347334,
+  "p_end_2y": 0.49725,
+  "p_end_2y_mcse": 0.007905574575892634,
+  "p_end_3y": 0.63125,
+  "p_end_3y_mcse": 0.007628457208046723,
+  "p_end_5y": 0.788,
+  "p_end_5y_mcse": 0.006462507253380842,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 2.0833333333333335,
+  "remaining_q0.9": Infinity,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.014604680750004,
+   "mean_mcse": 0.0378089801655089,
+   "q0.05": 22.9018171,
+   "q0.05_mcse": 0.10508720012599365,
+   "q0.5": 27.180341,
+   "q0.5_mcse": 0.04547372543909126,
+   "q0.95": 30.606326249999995,
+   "q0.95_mcse": 0.0617635909595227
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.911420893250001,
+   "mean_mcse": 0.04206230684864908,
+   "q0.05": 2.2881657,
+   "q0.05_mcse": 0.05780450429363571,
+   "q0.5": 5.4984555,
+   "q0.5_mcse": 0.04667833180318902,
+   "q0.95": 10.659871899999997,
+   "q0.95_mcse": 0.1509799521840398
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.58971661675,
+   "mean_mcse": 0.024475687048704942,
+   "q0.05": 14.915464,
+   "q0.05_mcse": 0.06971365507127869,
+   "q0.5": 17.702611,
+   "q0.5_mcse": 0.029262506931681417,
+   "q0.95": 19.914117849999997,
+   "q0.95_mcse": 0.04094734937255156
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.846202125057992,
+   "mean_mcse": 0.0008604267045552239,
+   "q0.05": 0.7506168131424846,
+   "q0.05_mcse": 0.001955617532567133,
+   "q0.5": 0.8487901711075163,
+   "q0.5_mcse": 0.0010332345002059713,
+   "q0.95": 0.9335670013000749,
+   "q0.95_mcse": 0.001844591009005749
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.4966063337080266,
+   "mean_mcse": 0.0012805053299272783,
+   "q0.05": 0.36352299063483,
+   "q0.05_mcse": 0.0026889611953553392,
+   "q0.5": 0.4983381012775323,
+   "q0.5_mcse": 0.00164450193943505,
+   "q0.95": 0.6290873301317421,
+   "q0.95_mcse": 0.002528526035455733
+  },
+  "regime_share_3y": {
+   "attrition": 0.612,
+   "escalation": 0.21175,
+   "de_escalation": 0.17625
+  },
+  "delta_p_end_2y_vs_baseline": -0.017749999999999988
+ },
+ {
+  "id": "aid_down_with_link",
+  "title": "Reduced assistance, with an assumed coercive-termination link",
+  "assumptions": "As aid_down, plus the assumption that lower support raises the hazard of termination (gamma_S = -1).",
+  "evidence": "Assumption only. Included to show how much any result depends on this single unestimated coefficient.",
+  "overrides": {
+   "mu_S": -0.51,
+   "jump_rate_S": 0.6
+  },
+  "termination_link": {
+   "gamma_S": -1.0
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.27125,
+  "p_end_0.5y_mcse": 0.007029819298886708,
+  "p_end_1y": 0.45375,
+  "p_end_1y_mcse": 0.007871799945057038,
+  "p_end_2y": 0.681,
+  "p_end_2y_mcse": 0.007369514909408895,
+  "p_end_3y": 0.805,
+  "p_end_3y_mcse": 0.006264483218909601,
+  "p_end_5y": 0.92,
+  "p_end_5y_mcse": 0.004289522117905443,
+  "remaining_q0.1": 0.16666666666666666,
+  "remaining_q0.5": 1.1666666666666665,
+  "remaining_q0.9": 4.499999999999999,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.288948651500004,
+   "mean_mcse": 0.036324230902387185,
+   "q0.05": 23.3953402,
+   "q0.05_mcse": 0.09463468055899535,
+   "q0.5": 27.432886500000002,
+   "q0.5_mcse": 0.043952185129247145,
+   "q0.95": 30.840494749999998,
+   "q0.95_mcse": 0.06401676370269872
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.679229170499999,
+   "mean_mcse": 0.04082487094215495,
+   "q0.05": 2.11801675,
+   "q0.05_mcse": 0.05845027050103117,
+   "q0.5": 5.2899795,
+   "q0.5_mcse": 0.044482700484575276,
+   "q0.95": 10.276596349999995,
+   "q0.95_mcse": 0.1425643382884766
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.762086868500003,
+   "mean_mcse": 0.02354828276764373,
+   "q0.05": 15.2196213,
+   "q0.05_mcse": 0.06068709597627237,
+   "q0.5": 17.853864,
+   "q0.5_mcse": 0.028300228278578823,
+   "q0.95": 20.068113349999997,
+   "q0.95_mcse": 0.04037709676947647
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8518379757510893,
+   "mean_mcse": 0.000841077674875265,
+   "q0.05": 0.7618901381871725,
+   "q0.05_mcse": 0.0019681619268920453,
+   "q0.5": 0.8534008023147021,
+   "q0.5_mcse": 0.0009870730373471933,
+   "q0.95": 0.9380912777374356,
+   "q0.95_mcse": 0.0018867831269932726
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.49863342363889956,
+   "mean_mcse": 0.0012674104224047235,
+   "q0.05": 0.3687319169993718,
+   "q0.05_mcse": 0.002281312979488359,
+   "q0.5": 0.49938785908924954,
+   "q0.5_mcse": 0.0016857860518522424,
+   "q0.95": 0.6313330672040119,
+   "q0.95_mcse": 0.0026630246235212277
+  },
+  "regime_share_3y": {
+   "attrition": 0.61225,
+   "escalation": 0.2135,
+   "de_escalation": 0.17425
+  },
+  "delta_p_end_2y_vs_baseline": 0.16600000000000004
+ },
+ {
+  "id": "severe_contraction",
+  "title": "Severe economic contraction",
+  "assumptions": "Escalation more likely; productivity and capital fall sharply.",
+  "evidence": "2022 real GDP fell 28.8% (UKR-GDPG-SSSU-2022). The output-termination link is assumed.",
+  "overrides": {
+   "mu_A": {
+    "attrition": -0.15,
+    "escalation": -0.25
+   },
+   "war_damage": {
+    "attrition": 0.07,
+    "escalation": 0.12
+   },
+   "Q": [
+    [
+     -0.6,
+     0.45,
+     0.15
+    ],
+    [
+     0.8,
+     -0.9,
+     0.1
+    ],
+    [
+     0.5,
+     0.1,
+     -0.6
+    ]
+   ]
+  },
+  "termination_link": {
+   "gamma_Y": -1.0
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.1725,
+  "p_end_0.5y_mcse": 0.005973770794062993,
+  "p_end_1y": 0.3175,
+  "p_end_1y_mcse": 0.0073602606951112814,
+  "p_end_2y": 0.5195,
+  "p_end_2y_mcse": 0.007899679582109645,
+  "p_end_3y": 0.65975,
+  "p_end_3y_mcse": 0.007491327277258684,
+  "p_end_5y": 0.8155,
+  "p_end_5y_mcse": 0.006133101784578502,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.333333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 26.936585087,
+   "mean_mcse": 0.038034474641209695,
+   "q0.05": 22.700893800000003,
+   "q0.05_mcse": 0.10213104503665993,
+   "q0.5": 27.080186,
+   "q0.5_mcse": 0.04621818149268,
+   "q0.95": 30.6943087,
+   "q0.95_mcse": 0.06512377778219827
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.973492292,
+   "mean_mcse": 0.041965413689860176,
+   "q0.05": 2.2667056000000003,
+   "q0.05_mcse": 0.06574332529842766,
+   "q0.5": 5.5659445000000005,
+   "q0.5_mcse": 0.04690277586321678,
+   "q0.95": 10.753768349999994,
+   "q0.95_mcse": 0.16001592353001964
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.5395676455,
+   "mean_mcse": 0.024610145511253043,
+   "q0.05": 14.797453,
+   "q0.05_mcse": 0.06561394940940024,
+   "q0.5": 17.6407855,
+   "q0.5_mcse": 0.02950868825011531,
+   "q0.95": 19.9709269,
+   "q0.95_mcse": 0.041293397230746515
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.741818672152959,
+   "mean_mcse": 0.0011667836878108285,
+   "q0.05": 0.6365368354116104,
+   "q0.05_mcse": 0.0017717158531460524,
+   "q0.5": 0.7344246008437032,
+   "q0.5_mcse": 0.001169720958292914,
+   "q0.95": 0.8928177116809394,
+   "q0.95_mcse": 0.0036258573536601295
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5722921251941185,
+   "mean_mcse": 0.001259373637128309,
+   "q0.05": 0.44022840666249186,
+   "q0.05_mcse": 0.002631528693290273,
+   "q0.5": 0.5727543470224375,
+   "q0.5_mcse": 0.001673675124513217,
+   "q0.95": 0.7010790959572785,
+   "q0.95_mcse": 0.002220321025607527
+  },
+  "regime_share_3y": {
+   "attrition": 0.55775,
+   "escalation": 0.27825,
+   "de_escalation": 0.164
+  },
+  "delta_p_end_2y_vs_baseline": 0.0044999999999999485
+ },
+ {
+  "id": "diplomatic_breakthrough",
+  "title": "Diplomatic breakthrough",
+  "assumptions": "Transition rate into de-escalation triples; de-escalation is assumed to triple the termination hazard.",
+  "evidence": "Talks in Abu Dhabi (Nov 2026) produced no general ceasefire (UKR-RUS-CEASEFIRE-2026-11-30). A localized truce around Oleshky ended in early November 2026. The multiplier is an assumption.",
+  "overrides": {
+   "Q": [
+    [
+     -0.75,
+     0.3,
+     0.45
+    ],
+    [
+     0.8,
+     -0.9,
+     0.1
+    ],
+    [
+     0.2,
+     0.05,
+     -0.25
+    ]
+   ]
+  },
+  "termination_link": {
+   "gamma_regime": {
+    "de_escalation": 1.0986
+   }
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.201,
+  "p_end_0.5y_mcse": 0.006336383037664311,
+  "p_end_1y": 0.3975,
+  "p_end_1y_mcse": 0.0077377928054452325,
+  "p_end_2y": 0.64025,
+  "p_end_2y_mcse": 0.007588312353547394,
+  "p_end_3y": 0.79275,
+  "p_end_3y_mcse": 0.006408928098754113,
+  "p_end_5y": 0.91975,
+  "p_end_5y_mcse": 0.004295635503042595,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.4166666666666665,
+  "remaining_q0.9": 4.583333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.284543846749997,
+   "mean_mcse": 0.03739374907671421,
+   "q0.05": 23.1788469,
+   "q0.05_mcse": 0.10309436764240788,
+   "q0.5": 27.4613985,
+   "q0.5_mcse": 0.04367974412102311,
+   "q0.95": 30.903320049999998,
+   "q0.95_mcse": 0.06638402683048318
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.684011249749999,
+   "mean_mcse": 0.04122529601374336,
+   "q0.05": 2.1118761,
+   "q0.05_mcse": 0.06024107756776471,
+   "q0.5": 5.279158499999999,
+   "q0.5_mcse": 0.04582870390414275,
+   "q0.95": 10.273663799999996,
+   "q0.95_mcse": 0.15167872127587867
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.758632659999996,
+   "mean_mcse": 0.024193677347249663,
+   "q0.05": 15.0442125,
+   "q0.05_mcse": 0.0714440355450351,
+   "q0.5": 17.8749685,
+   "q0.5_mcse": 0.028499557226540944,
+   "q0.95": 20.1233317,
+   "q0.95_mcse": 0.042643650332536344
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8815939464593235,
+   "mean_mcse": 0.001027565445613727,
+   "q0.05": 0.7633354858657535,
+   "q0.05_mcse": 0.0027790587858414133,
+   "q0.5": 0.8871457245994706,
+   "q0.5_mcse": 0.0012913777783837197,
+   "q0.95": 0.9766061518116258,
+   "q0.95_mcse": 0.001434557180414998
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5853164009877487,
+   "mean_mcse": 0.0012177062715865677,
+   "q0.05": 0.4568770772450053,
+   "q0.05_mcse": 0.002443042220930964,
+   "q0.5": 0.5880066350563293,
+   "q0.5_mcse": 0.0015711407918588512,
+   "q0.95": 0.7099410116183498,
+   "q0.95_mcse": 0.0021950002627864084
+  },
+  "regime_share_3y": {
+   "attrition": 0.3465,
+   "escalation": 0.15075,
+   "de_escalation": 0.50275
+  },
+  "delta_p_end_2y_vs_baseline": 0.12524999999999997
+ },
+ {
+  "id": "stalemate",
+  "title": "Prolonged political stalemate",
+  "assumptions": "De-escalation becomes rarer; the regime stays in attrition longer.",
+  "evidence": "Same link as diplomatic_breakthrough, so the two are comparable; only regime dynamics differ.",
+  "overrides": {
+   "Q": [
+    [
+     -0.2,
+     0.15,
+     0.05
+    ],
+    [
+     0.8,
+     -0.9,
+     0.1
+    ],
+    [
+     0.7,
+     0.1,
+     -0.8
+    ]
+   ]
+  },
+  "termination_link": {
+   "gamma_regime": {
+    "de_escalation": 1.0986
+   }
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.17275,
+  "p_end_0.5y_mcse": 0.005977194942027573,
+  "p_end_1y": 0.312,
+  "p_end_1y_mcse": 0.007325571650048888,
+  "p_end_2y": 0.52025,
+  "p_end_2y_mcse": 0.007899207832118357,
+  "p_end_3y": 0.6605,
+  "p_end_3y_mcse": 0.00748731844521121,
+  "p_end_5y": 0.81225,
+  "p_end_5y_mcse": 0.006174543252338589,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.499999999999999,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.10212271275,
+   "mean_mcse": 0.036505555995062514,
+   "q0.05": 23.070784550000003,
+   "q0.05_mcse": 0.09294032648614847,
+   "q0.5": 27.250965,
+   "q0.5_mcse": 0.04394047661236315,
+   "q0.95": 30.659117199999997,
+   "q0.95_mcse": 0.06440542736144611
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.840279013500001,
+   "mean_mcse": 0.04118272978061897,
+   "q0.05": 2.2377720500000002,
+   "q0.05_mcse": 0.06120198040785485,
+   "q0.5": 5.428382,
+   "q0.5_mcse": 0.04513491637466724,
+   "q0.95": 10.533355799999999,
+   "q0.95_mcse": 0.1499794227208778
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.64599845025,
+   "mean_mcse": 0.023657502947015657,
+   "q0.05": 15.0563994,
+   "q0.05_mcse": 0.06421341537702088,
+   "q0.5": 17.74271,
+   "q0.5_mcse": 0.02816518183063442,
+   "q0.95": 19.96069715,
+   "q0.95_mcse": 0.04209694439393674
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8569645118985861,
+   "mean_mcse": 0.0007206927672179508,
+   "q0.05": 0.7758306342149521,
+   "q0.05_mcse": 0.002180702192658903,
+   "q0.5": 0.8600064989955625,
+   "q0.5_mcse": 0.0008346733621217943,
+   "q0.95": 0.9257641393275634,
+   "q0.95_mcse": 0.0013509539290653288
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5814042931376818,
+   "mean_mcse": 0.0012265617181641398,
+   "q0.05": 0.45338634475692,
+   "q0.05_mcse": 0.0025988863255419384,
+   "q0.5": 0.5821062331605358,
+   "q0.5_mcse": 0.001537355972231055,
+   "q0.95": 0.7088172801489196,
+   "q0.95_mcse": 0.002324223890065295
+  },
+  "regime_share_3y": {
+   "attrition": 0.79775,
+   "escalation": 0.14175,
+   "de_escalation": 0.0605
+  },
+  "delta_p_end_2y_vs_baseline": 0.005249999999999977
+ },
+ {
+  "id": "return_migration",
+  "title": "Population stabilisation and return migration",
+  "assumptions": "Refugee outflow halves and returns double in every regime.",
+  "evidence": "IOM June 2026: 82% of IDPs say they would return only after hostilities end (search summary of UKR-IDP-IOM-GPS-R23), which argues returns are a consequence of termination more than a cause. No termination link.",
+  "overrides": {
+   "regime_demography": {
+    "attrition": {
+     "outflow": 0.5,
+     "return": 2.0
+    },
+    "escalation": {
+     "outflow": 1.5,
+     "return": 0.6
+    },
+    "de_escalation": {
+     "outflow": 0.25,
+     "return": 5.0
+    }
+   }
+  },
+  "termination_link": {},
+  "link_assumed": false,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.1695,
+  "p_end_0.5y_mcse": 0.0059323214258837995,
+  "p_end_1y": 0.3075,
+  "p_end_1y_mcse": 0.007296296149417182,
+  "p_end_2y": 0.5155,
+  "p_end_2y_mcse": 0.007901894551308566,
+  "p_end_3y": 0.6425,
+  "p_end_3y_mcse": 0.007577825380674854,
+  "p_end_5y": 0.79575,
+  "p_end_5y_mcse": 0.006374400707125338,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": Infinity,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 28.124434316749998,
+   "mean_mcse": 0.035411566577907866,
+   "q0.05": 24.190056,
+   "q0.05_mcse": 0.09140495581594708,
+   "q0.5": 28.2630725,
+   "q0.5_mcse": 0.04106828187465967,
+   "q0.95": 31.5610161,
+   "q0.95_mcse": 0.05835409414852761
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 4.7980437165000005,
+   "mean_mcse": 0.03773034270290708,
+   "q0.05": 1.5885137,
+   "q0.05_mcse": 0.049736416650828376,
+   "q0.5": 4.3796895,
+   "q0.5_mcse": 0.03957666316906157,
+   "q0.95": 9.11672295,
+   "q0.95_mcse": 0.1276716621916463
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 18.275664955,
+   "mean_mcse": 0.022898037847532988,
+   "q0.05": 15.7729848,
+   "q0.05_mcse": 0.05740939031438079,
+   "q0.5": 18.3587115,
+   "q0.5_mcse": 0.026946801189720742,
+   "q0.95": 20.52847925,
+   "q0.95_mcse": 0.03817480513385103
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.8747646491344478,
+   "mean_mcse": 0.0008860659753197836,
+   "q0.05": 0.7808119557537416,
+   "q0.05_mcse": 0.0018986416128440031,
+   "q0.5": 0.8742377073339388,
+   "q0.5_mcse": 0.0010354189545813707,
+   "q0.95": 0.9677046461705171,
+   "q0.95_mcse": 0.0021911180292672155
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5834081626588061,
+   "mean_mcse": 0.001231590421242592,
+   "q0.05": 0.45169400324876696,
+   "q0.05_mcse": 0.0027882929736036716,
+   "q0.5": 0.58348679066361,
+   "q0.5_mcse": 0.0015449932137027932,
+   "q0.95": 0.7109270284615997,
+   "q0.95_mcse": 0.0023257958402948748
+  },
+  "regime_share_3y": {
+   "attrition": 0.60925,
+   "escalation": 0.2285,
+   "de_escalation": 0.16225
+  },
+  "delta_p_end_2y_vs_baseline": 0.0004999999999999449
+ },
+ {
+  "id": "industrial_recovery",
+  "title": "Industrial recovery",
+  "assumptions": "Investment rate doubles and damage halves.",
+  "evidence": "No direct evidence; GDP growth slowed from 5.5% (2023) to 1.8% (2025).",
+  "overrides": {
+   "invest_rate": 0.12,
+   "war_damage": {
+    "attrition": 0.015,
+    "escalation": 0.04
+   }
+  },
+  "termination_link": {},
+  "link_assumed": false,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.16675,
+  "p_end_0.5y_mcse": 0.005893734756077847,
+  "p_end_1y": 0.3135,
+  "p_end_1y_mcse": 0.007335150816445426,
+  "p_end_2y": 0.515,
+  "p_end_2y_mcse": 0.00790213578724132,
+  "p_end_3y": 0.645,
+  "p_end_3y_mcse": 0.007565959952312727,
+  "p_end_5y": 0.79525,
+  "p_end_5y_mcse": 0.006380192738076178,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.833333333333333,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.0277843665,
+   "mean_mcse": 0.03742382509665088,
+   "q0.05": 22.89083055,
+   "q0.05_mcse": 0.10367437703503828,
+   "q0.5": 27.1628575,
+   "q0.5_mcse": 0.04532542235743192,
+   "q0.95": 30.72097005,
+   "q0.95_mcse": 0.0699471770533016
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.8992226285,
+   "mean_mcse": 0.04172170399580606,
+   "q0.05": 2.2700308500000004,
+   "q0.05_mcse": 0.06174766482240898,
+   "q0.5": 5.47154,
+   "q0.5_mcse": 0.046573363967572584,
+   "q0.95": 10.665769699999998,
+   "q0.95_mcse": 0.14232091235000616
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.597898620749998,
+   "mean_mcse": 0.024220322143849237,
+   "q0.05": 14.892807,
+   "q0.05_mcse": 0.071410623717598,
+   "q0.5": 17.6948075,
+   "q0.5_mcse": 0.02934345338013087,
+   "q0.95": 19.946946599999997,
+   "q0.95_mcse": 0.04211458107863188
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.9278038423853061,
+   "mean_mcse": 0.0008646837486220566,
+   "q0.05": 0.8330211165030943,
+   "q0.05_mcse": 0.002171567438926039,
+   "q0.5": 0.928615271850796,
+   "q0.5_mcse": 0.0010404283039920238,
+   "q0.95": 1.0158999915026332,
+   "q0.95_mcse": 0.0016870120978511713
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.5949731657860345,
+   "mean_mcse": 0.0012401406713812174,
+   "q0.05": 0.46511867656422873,
+   "q0.05_mcse": 0.0027529001999108105,
+   "q0.5": 0.5953998930686013,
+   "q0.5_mcse": 0.0016457151762498895,
+   "q0.95": 0.7210621512779231,
+   "q0.95_mcse": 0.0023325963125796654
+  },
+  "regime_share_3y": {
+   "attrition": 0.616,
+   "escalation": 0.2135,
+   "de_escalation": 0.1705
+  },
+  "delta_p_end_2y_vs_baseline": 0.0
+ },
+ {
+  "id": "leadership_change",
+  "title": "Change in political leadership",
+  "assumptions": "Represented as a one-off shift in cohesion and an assumed doubling of the hazard for the first year. The model has no leader-level data.",
+  "evidence": "Leader change predicts war termination in the historical literature (Goemans 2000; Croco 2011), but those effects concern belligerent leaders culpable for the war and are not directly transferable. Assumption.",
+  "overrides": {
+   "cbar0": 0.5
+  },
+  "termination_link": {
+   "gamma_c": 2.0
+  },
+  "link_assumed": true,
+  "n_paths": 4000,
+  "conservation_error": 0,
+  "cohesion_clips": 0,
+  "p_end_0.5y": 0.1665,
+  "p_end_0.5y_mcse": 0.00589019842619924,
+  "p_end_1y": 0.31075,
+  "p_end_1y_mcse": 0.007317520712304133,
+  "p_end_2y": 0.52425,
+  "p_end_2y_mcse": 0.007896390591593099,
+  "p_end_3y": 0.66025,
+  "p_end_3y_mcse": 0.007488657047495232,
+  "p_end_5y": 0.81225,
+  "p_end_5y_mcse": 0.006174543252338589,
+  "remaining_q0.1": 0.3333333333333333,
+  "remaining_q0.5": 1.9166666666666665,
+  "remaining_q0.9": 7.416666666666666,
+  "pop_gct_3y": {
+   "n": 4000,
+   "mean": 27.042717102999998,
+   "mean_mcse": 0.03763671982569615,
+   "q0.05": 22.9898436,
+   "q0.05_mcse": 0.10122001189224948,
+   "q0.5": 27.187362999999998,
+   "q0.5_mcse": 0.04317379962940583,
+   "q0.95": 30.726013,
+   "q0.95_mcse": 0.06578884546223432
+  },
+  "pop_abroad_3y": {
+   "n": 4000,
+   "mean": 5.886706943,
+   "mean_mcse": 0.04185882411846765,
+   "q0.05": 2.266721,
+   "q0.05_mcse": 0.061263451003782006,
+   "q0.5": 5.4644625,
+   "q0.5_mcse": 0.04730644755996617,
+   "q0.95": 10.577186749999997,
+   "q0.95_mcse": 0.1404243427017427
+  },
+  "working_age_gct_3y": {
+   "n": 4000,
+   "mean": 17.607381989500002,
+   "mean_mcse": 0.024348141818830417,
+   "q0.05": 15.008238,
+   "q0.05_mcse": 0.06251488352444322,
+   "q0.5": 17.707755,
+   "q0.5_mcse": 0.028137987346212028,
+   "q0.95": 19.98761505,
+   "q0.95_mcse": 0.040787346628982465
+  },
+  "output_index_3y": {
+   "n": 4000,
+   "mean": 0.854421725616191,
+   "mean_mcse": 0.0008662555502545096,
+   "q0.05": 0.758856285499975,
+   "q0.05_mcse": 0.0021984977925760658,
+   "q0.5": 0.8563085242727031,
+   "q0.5_mcse": 0.0010403235186388633,
+   "q0.95": 0.9411842641832067,
+   "q0.95_mcse": 0.0018692950777534048
+  },
+  "cohesion_3y": {
+   "n": 4000,
+   "mean": 0.4795818310663142,
+   "mean_mcse": 0.0012608986394122173,
+   "q0.05": 0.3476985367293316,
+   "q0.05_mcse": 0.0023941717512584327,
+   "q0.5": 0.47870458328598664,
+   "q0.5_mcse": 0.0016715544973034066,
+   "q0.95": 0.6091383289792339,
+   "q0.95_mcse": 0.0022934520910430117
+  },
+  "regime_share_3y": {
+   "attrition": 0.6115,
+   "escalation": 0.208,
+   "de_escalation": 0.1805
+  },
+  "delta_p_end_2y_vs_baseline": 0.00924999999999998
+ }
+]

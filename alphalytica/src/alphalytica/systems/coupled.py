@@ -124,7 +124,12 @@ def simulate(params: CoupledParams, base_hazard, init_pop: list[np.ndarray], hor
     ``init_pop`` is a list of initial N arrays (one is drawn per path) so measurement
     uncertainty propagates. ``demog_params`` likewise.
     """
-    rng = np.random.default_rng(seed)
+    # Separate streams per component so scenarios that change one component (regime rates,
+    # migration) do not shift the random numbers of the others: common random numbers hold
+    # component by component. Termination uses one Exp(1) threshold per path on the
+    # cumulative hazard, which is exact and keeps the end-time draw fixed across scenarios.
+    ss = np.random.SeedSequence(seed)
+    rng_init, rng_reg, rng_sde, rng_dem, rng_end = (np.random.default_rng(s) for s in ss.spawn(5))
     dt = 1 / 12
     n_steps = int(round(horizon_years / dt))
     L = np.linalg.cholesky(params.corr)
@@ -132,13 +137,15 @@ def simulate(params: CoupledParams, base_hazard, init_pop: list[np.ndarray], hor
     reg = np.full(n_paths, REGIMES.index(init_regime))
     logK, logA, logS = np.zeros(n_paths), np.full(n_paths, p.mu_A[init_regime]), np.full(n_paths, p.mu_S)
     c = np.full(n_paths, p.cbar0)
-    pick = rng.integers(0, len(init_pop), n_paths)
+    pick = rng_init.integers(0, len(init_pop), n_paths)
     N = np.stack([init_pop[i] for i in pick]).astype(np.int64)  # (P, 4, 3)
     dlist = [demog_params[i % len(demog_params)] for i in range(n_paths)] if demog_params else [D.DemographyParams()] * n_paths
     dpar = D.stack_params(dlist)
     L0 = np.maximum((N[:, 0, 1] + N[:, 1, 1]).astype(float), 1.0)
     ended = np.zeros(n_paths, bool)
     end_time = np.full(n_paths, np.inf)
+    threshold = rng_end.exponential(1.0, n_paths)
+    cumH = np.zeros(n_paths)
     rec = {k: [] for k in ("regime", "logY", "logK", "logS", "c", "gct", "abroad", "wa")}
     Y_hist = []
     clipped = 0
@@ -148,31 +155,32 @@ def simulate(params: CoupledParams, base_hazard, init_pop: list[np.ndarray], hor
         # regime switching (CTMC, first-order in dt)
         rates = p.Q[reg]
         jump_p = -rates[np.arange(n_paths), reg] * dt
-        sw = rng.random(n_paths) < jump_p
+        u = rng_reg.random((n_paths, 2))  # fixed number of draws per step
+        sw = u[:, 0] < jump_p
         if sw.any():
             probs = np.clip(rates[sw], 0, None)
             probs[np.arange(sw.sum()), reg[sw]] = 0
-            probs /= probs.sum(1, keepdims=True)
-            reg[sw] = [rng.choice(3, p=pr) for pr in probs]
+            cum = np.cumsum(probs / probs.sum(1, keepdims=True), axis=1)
+            reg[sw] = np.minimum((u[sw, 1][:, None] > cum).sum(1), 2)
         names = [REGIMES[r] for r in reg]
-        z = rng.standard_normal((n_paths, 4)) @ L.T * np.sqrt(dt)
+        z = rng_sde.standard_normal((n_paths, 4)) @ L.T * np.sqrt(dt)
         S_lvl = np.exp(logS)
         dmg = np.array([p.war_damage[nm] for nm in names])
         logK += (p.invest_rate * S_lvl ** p.support_elasticity - p.depreciation - dmg) * dt + p.sigma_K * z[:, 0]
-        nK = rng.poisson(p.jump_rate_K * dt, n_paths)
-        logK += nK * p.jump_mean_K * np.exp(rng.normal(0, 0.5, n_paths))
+        nK = rng_sde.poisson(p.jump_rate_K * dt, n_paths)
+        logK += nK * p.jump_mean_K * np.exp(rng_sde.normal(0, 0.5, n_paths))
         muA = np.array([p.mu_A[nm] for nm in names])
         logA += p.theta_A * (muA - logA) * dt + p.sigma_A * z[:, 1]
-        logA += rng.poisson(p.jump_rate_A * dt, n_paths) * p.jump_mean_A
+        logA += rng_sde.poisson(p.jump_rate_A * dt, n_paths) * p.jump_mean_A
         logS += p.theta_S * (p.mu_S - logS) * dt + p.sigma_S * z[:, 2]
-        jS = rng.poisson(p.jump_rate_S * dt, n_paths)
-        logS += jS * rng.normal(0, p.jump_sd_S, n_paths)
+        jS = rng_sde.poisson(p.jump_rate_S * dt, n_paths)
+        logS += jS * rng_sde.normal(0, p.jump_sd_S, n_paths)
         # demography (only for paths not yet terminated: after termination the regime is de-escalation)
         eff = np.where(ended, REGIMES.index("de_escalation"), reg)
         keys = ("outflow", "return", "violence", "displacement", "territory")
         scale = {k: np.array([p.regime_demography[REGIMES[r]].get(k, 1.0) for r in range(3)])[eff] for k in keys}
         before = N.sum((1, 2))
-        N, b, d = D.step(N, dpar, scale, rng, dt)
+        N, b, d = D.step(N, dpar, scale, rng_dem, dt)
         cons_err += int(np.abs(N.sum((1, 2)) - (before + b - d)).sum())
         wa = (N[:, 0, 1] + N[:, 1, 1]).astype(float)
         logY = logA + p.alpha * logK + (1 - p.alpha) * np.log(wa / L0)
@@ -186,7 +194,8 @@ def simulate(params: CoupledParams, base_hazard, init_pop: list[np.ndarray], hor
         # termination
         g = np.array([p.gamma_regime[nm] for nm in names]) + p.gamma_c * (0.5 - c) + p.gamma_Y * dY + p.gamma_S * logS
         h = np.asarray(base_hazard(t), float) * np.exp(g)
-        newly = (~ended) & (rng.random(n_paths) < 1 - np.exp(-h * dt))
+        cumH += np.where(ended, 0.0, h * dt)
+        newly = (~ended) & (cumH >= threshold)
         end_time[newly] = t + dt
         ended |= newly
         if k % record_every == 0:

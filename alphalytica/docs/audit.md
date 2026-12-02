@@ -67,6 +67,7 @@ precision or scope). "Status" says what was done.
 | Student-t(2) innovations | R-hat 1.07, ESS 26 | t(3), 4 chains: R-hat 1.006, ESS 884, 0 divergences |
 | HMM runtime > 600 s | not runnable | vectorised forward-backward (≈54 s) |
 | Ad hoc second dedup pass | possible silent drops | explicit `instrument` field and root-source key |
+| Simulator shared one RNG stream across regime, SDE, demography and termination | scenarios without a termination link moved P(end ≤ 1y) by up to 0.013 (≈2 MCSE): pure Monte Carlo artefact | separate spawned streams per component, Exp(1) cumulative-hazard thresholds for termination; test asserts identical end times when links are off |
 | CLI entry point declared but missing | `alphalytica` command failed | added `cli.py` + test |
 
 ## D. Checks that passed
@@ -79,7 +80,7 @@ precision or scope). "Status" says what was done.
   0.716, against 0.713 in theory.
 * MCMC: survival competing-risk fits had 0-5 divergences and R-hat ≤ 1.012. The measurement model had 0
   divergences, R-hat 1.006 and bulk ESS ≥ 884.
-* Test suite: 41 tests pass.
+* Test suite: 42 tests pass.
 
 ## E. What would change the conclusions
 

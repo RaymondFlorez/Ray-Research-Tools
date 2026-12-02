@@ -17,4 +17,4 @@
 | Scenarios | No scenario probability; assumptions and evidence attached; common random numbers | enforced in `scenarios.yaml` schema and outputs | ✅ |
 | Sensitivity | Sobol with bootstrap CIs; Morris; tornado; VOI | `results/sensitivity.json` | see results |
 | Ledger | Append-only, hash chained, explained revisions, verify clean | `ledger.verify()` = []; every non-first record has an `explanation` | ✅ |
-| Tests | Suite passes | 41 passed | ✅ |
+| Tests | Suite passes | 42 passed | ✅ |
