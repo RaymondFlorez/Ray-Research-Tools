@@ -118,9 +118,9 @@ try {
     const route = ROUTES[PLANNER];
     if (!route) throw new Error(`no route for ${PLANNER}`);
     const roster = [
-      { name: 'the data plane read of the Treasury curve', kinds: ['retrieval'], agents: ['retriever'], make: () => retrievalAgent({ source, knowledgeTime, keys: POINTS.map((p) => ({ key: p.key, unit: 'pct' })) }) },
-      { name: 'the bond sleeve repriced under +50bp', kinds: ['compute'], agents: ['quant', 'simulator'], make: () => curveShockAgent({ curves, points: POINTS, book: SLEEVE, shock: { shape: 'parallel', bps: 50 }, cells }) },
-      ...(scribe ? [{ name: 'the Scribe', kinds: ['reasoning'], agents: ['scribe'], taskClasses: ['synthesis.final'], make: () => scribe.agent }] : []),
+      { name: 'the data plane read of the Treasury curve', kinds: ['retrieval'], agents: ['retriever'], provides: POINTS.map((p) => p.key), make: () => retrievalAgent({ source, knowledgeTime, keys: POINTS.map((p) => ({ key: p.key, unit: 'pct' })) }) },
+      { name: 'the bond sleeve repriced under +50bp', kinds: ['compute'], agents: ['quant', 'simulator'], reads: POINTS.map((p) => p.key), provides: ['shock', 'base', 'shocked', 'pnl'], make: () => curveShockAgent({ curves, points: POINTS, book: SLEEVE, shock: { shape: 'parallel', bps: 50 }, cells }) },
+      ...(scribe ? [{ name: 'the Scribe', kinds: ['reasoning'], agents: ['scribe'], taskClasses: ['synthesis.final'], reads: 'any', make: () => scribe.agent }] : []),
     ];
     // plan-live.mjs's instructions, with taskClass shown only where it belongs
     // (a template with it on every step had models fill it in with "none", null
@@ -145,17 +145,18 @@ try {
       throw new Stop();
     }
     for (const st of read.steps) console.log(`  ${st.id} [${st.kind}/${st.agent}${st.taskClass ? `/${st.taskClass}` : ''}] <- ${st.dependsOn.join(',') || '-'}  ${st.description}`);
-    const shown = plan({ scope: scope({ question, resolve: () => [] }), author: { kind: 'model', model: PLANNER }, steps: read.steps });
-    console.log(`  shown before it runs: ${shown.approvalReason}`);
-    compiled = approve(shown, { user: 'pm (the operator running this script)', at: new Date().toISOString() });
-    const binding = bindPlan(compiled.steps, roster);
+    // Bound before it is shown: a plan that cannot run is not put to the analyst to approve.
+    const binding = bindPlan(read.steps, roster);
     for (const b of binding.bound) console.log(`  bound ${b.stepId} -> ${b.capability}`);
     for (const u of binding.unbound) console.log(`  UNBOUND ${u.stepId}: ${u.reason}`);
     if (binding.unbound.length > 0) {
-      console.log('  the plan cannot run until each step has an agent');
+      console.log('  the plan cannot run until each step has an agent and its inputs; it is not shown for approval');
       process.exitCode = 1;
       throw new Stop();
     }
+    const shown = plan({ scope: scope({ question, resolve: () => [] }), author: { kind: 'model', model: PLANNER }, steps: read.steps });
+    console.log(`  shown before it runs: ${shown.approvalReason}`);
+    compiled = approve(shown, { user: 'pm (the operator running this script)', at: new Date().toISOString() });
     agents = binding.agents;
   } else {
     compiled = plan({

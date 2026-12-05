@@ -146,9 +146,10 @@ describe('a model\'s plan runs on real agents once approved', () => {
       ] }),
       { estimate: () => ({ cents: 0, ms: 50 }) },
     );
+    const keys = CURVE.map(([key]) => key);
     const roster = [
-      { name: 'the data plane read', kinds: ['retrieval'] as const, agents: ['retriever'] as const, make: () => retrievalAgent({ source, knowledgeTime: KNOWN, keys: CURVE.map(([key]) => ({ key, unit: 'pct' })) }) },
-      { name: 'the sleeve repricer', kinds: ['compute'] as const, agents: ['quant', 'simulator'] as const, make: () => curveShockAgent({ curves, points: CURVE.map(([key, years]) => ({ key, years })), book, shock: { shape: 'parallel', bps: 50 } }) },
+      { name: 'the data plane read', kinds: ['retrieval'] as const, agents: ['retriever'] as const, provides: keys, make: () => retrievalAgent({ source, knowledgeTime: KNOWN, keys: keys.map((key) => ({ key, unit: 'pct' })) }) },
+      { name: 'the sleeve repricer', kinds: ['compute'] as const, agents: ['quant', 'simulator'] as const, reads: keys, provides: ['shock', 'base', 'shocked', 'pnl'], make: () => curveShockAgent({ curves, points: CURVE.map(([key, years]) => ({ key, years })), book, shock: { shape: 'parallel', bps: 50 } }) },
     ];
     const binding = bindPlan(read.steps, roster);
     expect(binding.unbound).toEqual([{ stepId: 'hedge', reason: 'nothing here does compute by reconciler: "suggest a hedge"' }]);
@@ -162,6 +163,17 @@ describe('a model\'s plan runs on real agents once approved', () => {
     expect(result.completed).toEqual(['getcurve', 'shockit']);
     expect(board.fact('shockit:base')!.value!.number).toBeCloseTo(100_000, 6);
     expect(board.fact('getcurve:UST.par.2Y')!.provenance).toMatchObject({ kind: 'cell', nodeId: 'getcurve/UST.par.2Y' });
+    // What the roster says each agent provides is what it put on the board, by
+    // the key the next step reads it under.
+    for (const key of roster[0]!.provides) expect(board.fact(`getcurve:${key}`)).toBeDefined();
+    for (const key of roster[1]!.provides) expect(board.fact(`shockit:${key}`)).toBeDefined();
+
+    // Qwen2.5-7B's plan, 5 December: the repricer alone. Against the real
+    // agents it is refused at binding, where it used to fail on running.
+    const alone = readPlan(JSON.stringify({ steps: [{ id: 'reprice_bond_sleeve', kind: 'compute', agent: 'quant', description: 'Reprice the bond sleeve under a 50bp rate increase.', dependsOn: [] }] }), { estimate: () => ({ cents: 0, ms: 50 }) });
+    const refused = bindPlan(alone.steps, roster);
+    expect(refused.bound).toEqual([]);
+    expect(refused.unbound[0]!.reason).toMatch(/^the sleeve repricer reads UST\.par\.3M, UST\.par\.6M, UST\.par\.1Y and 4 more from the steps it depends on, and it depends on no step \(the data plane read would\)/);
   });
 });
 

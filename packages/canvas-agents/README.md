@@ -512,8 +512,26 @@ bound, and run on the real agents. Measured 1 December 2026:
 | SmolLM2-1.7B | not JSON | — |
 | Qwen2.5-7B (5 December) | one step, compute by quant; bound | failed at once: "needs UST.par.3M, which none of its (no) dependencies retrieved" |
 
-The 7B's plan bound and was approved, and could not run: binding matches what a
-step is, not whether its dependencies supply what the agent bound to it reads.
+The 7B's plan bound and was approved, and could not run: binding matched what a
+step is, not whether its dependencies supplied what the agent bound to it reads.
+Now a capability declares what it `reads` from the steps it depends on (keys, or
+`'any'` for the Scribe) and what it `provides`, and `bindPlan` refuses a step
+whose dependencies do not supply its reads, naming what is missing and which
+capability would supply it — before the plan is shown, so a plan that cannot run
+is not put to anyone to approve. `describeRoster` tells the planner the same: "it
+must depend on a step run by the data plane read".
+
+With that line in the roster, measured 5 December (one pinned run each, at
+`--n_batch 1`, against the same run with the old roster text):
+
+| Planner | Old roster text | With "must depend on" |
+|---|---|---|
+| Qwen2.5-7B | one compute step; bound under the old binder, failed when run | retrieval, compute, Scribe; all bound and ran; the answer cited the P&L right ("a loss of 394699.34", the sign in the words) and restated "50bp" uncited, so the join failed |
+| Phi-3-mini | retrieval, compute, Scribe; all bound | not JSON: a key came out as `"nantyClass"`, and `readPlan` refused it |
+
+The line helped the one and cost the other its JSON, on one sample each, so it is
+kept for what it does for the 7B and recorded for what it did to Phi-3. Binding
+refuses a plan without its inputs either way.
 
 Asked to plan against the whole vocabulary, as `plan-live.mjs` asks, no plan
 bound: Phi-3 gave retrieval steps a model task class (`ink.semantic`), asked
@@ -555,10 +573,10 @@ README has the cost.
   number the analyst typed needs a source when the answer repeats it is a
   decision about the contract, not made here: the question is not a fact on the
   board, so it cannot be cited.
-- `bindPlan` checks a step's kind, role and task class against the roster, not
-  its inputs: a compute step with no retrieval before it binds, is approved, and
-  fails when it runs, as Qwen2.5-7B's did. Each capability would have to state
-  what it reads for binding to refuse that plan before it is shown.
+- `bindPlan` checks inputs only as far as a capability declares them. A
+  capability that omits `reads` binds whatever its dependencies are, and one that
+  declares `provides` wrongly misleads it; `canvas-integration` holds the real
+  retriever and repricer to what they declare, nothing holds a caller's roster.
 - No real positions and no live equity prices. The live run reprices a
   synthetic sleeve on the real Treasury curve; the options pricer is checked on
   illustrative inputs, since no equity price source is reachable from here
