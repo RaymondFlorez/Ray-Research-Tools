@@ -36,21 +36,35 @@ which `propose` turns into a note, like any other malformed one).
 `scripts/semantic-live.mjs` measures it: 24 SYNTHETIC sketches written for the check, six of
 each kind, all drawn as rectangles so the writing alone decides, sent through
 `services/gateway` to the local open-weight models, pinned, and put through `propose`.
-Handwriting recognition is not built, so the writing is given as typed. Measured
-1 December 2026:
+Handwriting recognition is not built, so the writing is given as typed. Twelve more,
+three of each kind, were written on 5 December before any model had answered them, so
+that a change made after looking at the 24 is also judged on sketches it was not made
+against. Measured 5 December 2026, each model served with `--n_batch 1` (the gateway's
+README says why):
 
-| Model | Kind as meant | by kind (chart, formula, scenario, note) | Failed the schema | Chart subject resolved |
-|---|---|---|---|---|
-| Phi-3-mini (3.8B) | 19 of 24 | 5, 6, 2, 6 | 0 | 4 of 6 |
-| Qwen2.5-1.5B | 11 of 24 | 0, 5, 0, 6 | 0 | 0 of 6 |
-| SmolLM2-1.7B | 7 of 24 | 3, 0, 0, 4 | 10 | 3 of 6 |
+| Model | Kind as meant, 24 | by kind (chart, formula, scenario, note) | Failed the schema | Chart subject resolved | Held-out 12 |
+|---|---|---|---|---|---|
+| Phi-3-mini (3.8B) | 20 of 24 | 6, 6, 2, 6 | 0 | 5 of 6 | 11 of 12; scenarios 2 of 3 |
+| Qwen2.5-7B | 15 of 24 | 4, 5, 0, 6 | 0 | 4 of 6 | 10 of 12; scenarios 1 of 3 |
+| Qwen2.5-1.5B | 11 of 24 | 0, 5, 0, 6 | 0 | 0 of 6 | 5 of 12; scenarios 0 of 3 |
+| SmolLM2-1.7B | 8 of 24 | 3, 0, 0, 5 | 11 | 3 of 6 | 2 of 12; scenarios 0 of 3 |
 
-Which way a model is wrong matters more than how often. Every one of Qwen's misses was a
-note or a formula, and four of Phi-3's five were scenarios read as notes: the cautious
-direction, since a note asserts nothing. SmolLM2 read notes and scenarios as charts, which
-is the direction that proposes something wrong — and the reason nothing materializes
-without `accept`. Phi-3 is the only one of the three worth putting in front of an analyst,
-and it misses most scenarios.
+On 1 December, at the default batch size, Phi-3 read 19 and SmolLM2 7: the same pinned
+request gives a different answer at a different batch split.
+
+Which way a model is wrong matters more than how often. Every one of the Qwens' misses
+was a note or a formula, and all of Phi-3's were scenarios read as notes: the
+cautious direction, since a note asserts nothing. SmolLM2 read notes and scenarios as
+charts, which is the direction that proposes something wrong — and the reason nothing
+materializes without `accept`. Phi-3 is the only one worth putting in front of an
+analyst; the 7B is not better than it at this.
+
+Scenarios are what every model misses, and the prompt states a scenario's schema but not
+what one is, so a line defining each kind was tried on Qwen2.5-7B: 17 of 24, but still
+none of the six scenarios, and 9 of 12 held out, one fewer. Dropping the line that makes
+a note the default, the scenario's name field, or the shape left all six notes too. The
+one scenario it read as one was written "what if TSLA misses deliveries by 10%?". The
+definitions were not kept.
 
 ## Accuracy
 
@@ -222,9 +236,10 @@ The curve recognizer assumes a linear chart in both axes and a stroke drawn on
 it; a log-tenor axis would need its own `CurveFrame`, which is supported, but no
 chart in this repo draws one, so that path is untested against a renderer.
 
-The semantic pass has been measured on three small local models and 24 sketches written for
-the purpose, as typed text; not on real analysts' handwriting, not on recognized text with
-its errors, and not on a model the size the PRD would put on the server.
+The semantic pass has been measured on four local models up to 7B and 36 sketches written
+for the purpose, as typed text; not on real analysts' handwriting, not on recognized text
+with its errors, and not on a model the size the PRD would put on the server. No model
+reads a scenario written as bare moves ("rates +50bp, oil -10%") reliably.
 
 Sketch-to-code covers payoff diagrams only. PRD 3.7 also names scribbled
 formulas and hand-drawn causal loops; there is no verifier for either, and no

@@ -38,6 +38,13 @@ describe('finding a quote in the document', () => {
     expect(locateQuote(text, 'a net TIC inflow of $216.0 billion')).toBeUndefined();
     expect(locateQuote(text, 'net TIC inflows totalled $261.0 billion')).toBeUndefined();
     expect(locateQuote(text, '   ')).toBeUndefined();
+    // A quotation may open with a capital the document had in mid-sentence,
+    // as Qwen2.5-7B's did; the span is the document's own words.
+    const opened = locateQuote(text, 'Net purchases by foreign official institutions were $38.4 billion');
+    expect(text.slice(opened!.start, opened!.end)).toBe('net purchases by foreign official institutions were $38.4 billion');
+    // Only the first letter: a capital anywhere else is a different text.
+    expect(locateQuote(text, 'net purchases by Foreign official institutions were $38.4 billion')).toBeUndefined();
+    expect(locateQuote(text, 'NET PURCHASES by foreign official institutions were $38.4 billion')).toBeUndefined();
   });
 });
 

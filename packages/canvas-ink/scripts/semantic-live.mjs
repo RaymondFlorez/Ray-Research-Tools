@@ -48,6 +48,24 @@ const SKETCHES = [
   ['note', 'thesis: margins have peaked'],
 ];
 
+// Written on 5 December, before any model had answered them. A change to the
+// prompt is judged on the 24 it was made after looking at, and so is also
+// judged on these, which it was not: one that helps only the 24 is fitted.
+const HELD_OUT = [
+  ['chart', 'MSFT capex vs revenue, quarterly', 'eq:msft:us'],
+  ['chart', 'AAPL share count over 5 years', 'eq:aapl:us'],
+  ['chart', '10Y yield vs 2Y yield, weekly', 'rate:ust10y'],
+  ['formula', 'net margin = net income / revenue'],
+  ['formula', 'payout = dividends / earnings'],
+  ['formula', 'EV = mkt cap + debt - cash'],
+  ['scenario', 'what if TSLA misses deliveries by 10%?'],
+  ['scenario', 'credit spreads widen 100bp'],
+  ['scenario', 'CPI surprise +0.3pt, 10Y +20bp'],
+  ['note', "compare with last year's notes"],
+  ['note', 'is the buyback accretive?'],
+  ['note', 'call the analyst re: model'],
+];
+
 // The reference layer, as far as these sketches need one.
 const INSTRUMENTS = { NVDA: 'eq:nvda:us', AAPL: 'eq:aapl:us', TSLA: 'eq:tsla:us', MSFT: 'eq:msft:us', 'UST 10Y': 'rate:ust10y', '10Y': 'rate:ust10y' };
 const resolve = (mention, kind) => {
@@ -60,15 +78,20 @@ const client = new GatewayClient({ baseUrl: process.env.GATEWAY_URL ?? 'http://1
 const MODELS = (process.env.SEMANTIC_MODELS ?? 'qwen2.5-1.5b,phi3-mini').split(',').map((m) => m.trim());
 const shape = { kind: 'rectangle', confidence: 0.95 };
 
+const SETS = { '24': SKETCHES, 'held-out 12': HELD_OUT };
 for (const model of MODELS) {
   const route = ROUTES[model];
   if (!route) throw new Error(`no route for ${model}`);
+  for (const [set, sketches] of Object.entries(SETS)) await measure(model, route, set, sketches);
+}
+
+async function measure(model, route, set, sketches) {
   const byKind = {};
   let downgraded = 0;
   let chartsResolved = 0;
   const wrong = [];
   const started = performance.now();
-  for (const [label, text, instrument] of SKETCHES) {
+  for (const [label, text, instrument] of sketches) {
     const { system, user } = semanticRequest('rectangle', text);
     const answer = (await client.chat({ provider: route.provider, model: route.model, system, messages: [{ role: 'user', text: user }], maxTokens: 160, dataClass: 'public', purpose: 'ink.semantic', pinned: { seed: 1 } })).text;
     const p = propose({ shape, text, raw: rawReading(answer), resolve, strokeIds: ['s'], bounds: { minX: 0, minY: 0, maxX: 1, maxY: 1 } });
@@ -80,8 +103,9 @@ for (const model of MODELS) {
     if (label === 'chart' && p.reading.kind === 'chart' && p.resolved.some((r) => r.id === instrument)) chartsResolved += 1;
   }
   const right = Object.values(byKind).reduce((t, k) => t + k.right, 0);
-  console.log(`\n${model}: ${right} of ${SKETCHES.length} read as the kind meant, in ${((performance.now() - started) / 1000).toFixed(0)}s`);
+  const charts = sketches.filter(([k]) => k === 'chart').length;
+  console.log(`\n${model}, ${set}: ${right} of ${sketches.length} read as the kind meant, in ${((performance.now() - started) / 1000).toFixed(0)}s`);
   console.log(`  by kind: ${Object.entries(byKind).map(([k, v]) => `${k} ${v.right}/${v.of}`).join(', ')}`);
-  console.log(`  answers that failed the schema (became notes): ${downgraded}; charts whose subject resolved to the instrument meant: ${chartsResolved} of 6`);
+  console.log(`  answers that failed the schema (became notes): ${downgraded}; charts whose subject resolved to the instrument meant: ${chartsResolved} of ${charts}`);
   for (const w of wrong) console.log(`    ${w}`);
 }

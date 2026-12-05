@@ -22,7 +22,7 @@
 
 import type { Blackboard, Fact, PlanStep } from './blackboard.js';
 import type { AgentFn, JoinSpec } from './coordinator.js';
-import { findNumerals } from './numeric.js';
+import { agrees, findNumerals } from './numeric.js';
 import type { CellReading, Correction, Finding, Handle, Narrative } from './reconciler.js';
 
 /** One model call: a system prompt and a user message in, text out. */
@@ -73,13 +73,15 @@ export interface ModelScribeOptions {
   maxAttempts?: number;
 }
 
-// The example names the run's own fact ids. A fixed example ("[sleeve:pnl]")
-// was copied: Phi-3-mini cited a release's figures as "[total:pnl]" and
-// "[private:pnl]", ids that exist nowhere, and its answer cited nothing real.
-const system = (ids: readonly string[]): string => [
+// The example is the run's own first fact, number and id, so that an example
+// copied is a citation that holds. A fixed example ("[sleeve:pnl]") was
+// copied: Phi-3-mini cited a release's figures as "[total:pnl]", an id that
+// exists nowhere. A placeholder was copied too: Qwen2.5-7B's first draft was
+// "a loss of N [sleeve:pnl]".
+const system = (example: Fact | undefined): string => [
   'You write the answer to an analyst\'s question from the facts you are given, in two or three sentences.',
   'Every number you write must be one of the facts. Write it, then immediately its id in square brackets,',
-  `for example: ... N [${ids[0] ?? 'id'}] ..., where N is that fact's number and the id is copied exactly from the list.`,
+  `for example: ... ${example?.value?.number ?? 0} [${example?.id ?? 'id'}] ..., with the number and the id copied exactly from the list.`,
   'A loss or a fall may be written with a minus sign or in words ("a loss of"), not both.',
   'Write each number once, with its id, even one the question already states.',
   'Write no other numbers: no dates, no tenors, no counts.',
@@ -103,6 +105,7 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
   let given = '';
   const drafts: string[] = [];
   let ids: readonly string[] = options.factIds === 'from-dependencies' ? [] : options.factIds;
+  let shown: readonly Fact[] = [];
   const facts = (board: Blackboard, step: PlanStep): Fact[] => {
     if (options.factIds === 'from-dependencies') {
       const mine = board
@@ -121,7 +124,7 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
     return out;
   };
   const write = async (prompt: string): Promise<Narrative> => {
-    const draft = (await options.complete(system(ids), prompt)).trim();
+    const draft = (await options.complete(system(shown[0]), prompt)).trim();
     drafts.push(draft);
     return readCitations(draft);
   };
@@ -129,13 +132,27 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
   // the reconciler would pass it for that reason: an empty answer is not a
   // checked one.
   const answers = (n: Narrative): boolean => n.handles.some((h) => ids.includes(h.factId));
+  // A number with no citation that is the value of exactly one fact given may
+  // be that fact: the question's own "50" restated is the shock on the board.
+  // Every model measured restated it uncited and was told only to drop it or
+  // cite "the fact it is". Naming the one candidate is a hint, not a citation:
+  // the rewrite must still write it, and the join still checks it.
+  const uncited = (f: Finding): string => {
+    const numeral = f.span ? findNumerals(f.span.text)[0] : undefined;
+    const same = numeral ? shown.filter((x) => x.value !== undefined && agrees(numeral, x.value.number)) : [];
+    const only = same.length === 1 ? same[0] : undefined;
+    return only
+      ? `you wrote ${f.span?.text} with no citation; if it is [${only.id}] (${only.claim}), cite it, otherwise leave it out`
+      : `you wrote ${f.span?.text} with no fact behind it; leave it out, or cite the fact it is`;
+  };
   const agent: AgentFn = async ({ board, step }) => {
     // One instance holds one answer and the join that checks it. A second step
     // bound to the same instance would overwrite the first's answer under the
     // first's join, so it is refused: make one Scribe per answer.
     if (drafts.length > 0) throw new Error('this Scribe has already written an answer; each answer needs its own modelScribe');
     question = board.snapshot().question;
-    given = facts(board, step).map(describe).join('\n');
+    shown = facts(board, step);
+    given = shown.map(describe).join('\n');
     current = await write(`Question: ${question}\n\nFacts:\n${given}`);
     if (!answers(current)) failed = true;
     if (failed) throw new Error(`the draft cites none of ${ids.join(', ')}: ${JSON.stringify(drafts.at(-1))}`);
@@ -156,9 +173,7 @@ export function modelScribe(options: ModelScribeOptions): { agent: AgentFn; join
         ...findings
           .filter((f) => f.kind === 'transcription' && f.expected !== undefined && f.found !== undefined && Math.sign(f.expected) !== Math.sign(f.found))
           .map((f) => `[${f.factId}] is ${(f.expected as number) > 0 ? 'a gain, not a loss' : 'a loss, not a gain'}`),
-        ...findings
-          .filter((f) => f.kind === 'unsourced')
-          .map((f) => `you wrote ${f.span?.text} with no fact behind it; leave it out, or cite the fact it is`),
+        ...findings.filter((f) => f.kind === 'unsourced').map(uncited),
         ...findings
           .filter((f) => f.kind !== 'unsourced' && f.kind !== 'transcription')
           .map((f) => f.message),

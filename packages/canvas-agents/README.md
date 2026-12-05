@@ -420,6 +420,21 @@ ten times too large, uncited, which the join would have caught had it cited it).
 28 November pass leaned on the old example, `50 [sleeve:shock]`, which happened to be
 this run's own ids for this run's own question.
 
+Measured 5 December 2026, models served with `--n_batch 1` (the gateway's README
+says why), on the curve for 4 December. Qwen2.5-7B-Instruct's first draft was "a
+loss of N [sleeve:pnl]": it copied the `N` of the prompt's example, `... N [id]
+...`. The example is now the run's own first fact, number and id, so a copied
+example is a citation that holds, and with it Qwen2.5-7B cited the P&L right in
+all three drafts — "a loss of -394699.3357689455 [sleeve:pnl]", the minus and the
+words both, which the reconciler reads as the loss it is — and restated the
+question's "50bp" uncited in all three, and failed. That restatement is now every
+model's failure, so the rewrite request names the candidate when an uncited number
+is the value of exactly one fact given: "if it is [sleeve:shock] (the parallel
+shock applied), cite it, otherwise leave it out". It is a hint, not a citation;
+the rewrite still has to write it. Qwen2.5-7B rewrote the same sentence twice.
+Phi-3-mini's rewrites added the shock with its id, and then the base value with
+its, all three right, and kept the opening "50bp" uncited; it failed too.
+
 The first run found a fault in the checker, not the models: every draft that
 wrote "a loss of $396,628.94" failed as a transcription error, because the
 reconciler compared +396,628.94 with the cell's -396,628.94, and Phi-3 would
@@ -436,7 +451,8 @@ symbol into the numeral.
 `documentAgent` (`src/reader.ts`) has a model read named values out of a
 document, each with the words it came from, and believes none of it on the
 model's say-so: the quote has to be in the document (exactly, or with whitespace
-and typographic quotes re-typed, nothing looser) and the value has to be among
+and typographic quotes re-typed and its first letter in either case, nothing
+looser) and the value has to be among
 the numerals inside the quote, signed as the document signs it. Each value that
 passes goes on the board with `document` provenance — the document, the page,
 the character span of the quote — which the join's `checkDocument` re-reads. A
@@ -456,6 +472,13 @@ Measured 1 December 2026:
 |---|---|---|
 | Phi-3-mini | 3 read, each from its own words; said the three long-term figures were not in the release, which they are; step failed | all 3 read, the arithmetic holds; the answer cited both figures it was given and the join re-read both spans: passed on the first attempt |
 | Qwen2.5-1.5B | 5 read, the long-term arithmetic holds; wrote -6.0 for "outflows were $6.0 billion", refused | 2 read, the same -6.0 refused; no answer |
+| Qwen2.5-7B (5 December) | 5 read, the long-term arithmetic holds; the same -6.0, refused | 2 read, the same -6.0 refused; no answer |
+
+Qwen2.5-7B's first reading was refused 4 of 6, and one refusal was the reader's:
+it quoted "Net purchases by foreign official institutions were $38.4 billion"
+where the release says "...and net purchases by...". A quotation may capitalize
+the sentence it opens, so the first letter now matches in either case, and only
+the first: the span asserted is the document's own text either way.
 
 Two faults found on the way, in this code, not the models. A join "passed" on a
 run whose read had failed and whose Scribe was skipped, because an empty
@@ -487,6 +510,10 @@ bound, and run on the real agents. Measured 1 December 2026:
 | Qwen2.5-1.5B | retrieval by retriever, then compute by quant; both bound | ran in 2 waves, 28ms, on the real curve; the plan had no Scribe step, so no answer |
 | Phi-3-mini | retrieval, compute, then reasoning by the Scribe (`synthesis.final`); all three bound | ran end to end; the answer cited the shocked value and the P&L correctly and restated the question's "50" uncited, so the join failed after three drafts |
 | SmolLM2-1.7B | not JSON | — |
+| Qwen2.5-7B (5 December) | one step, compute by quant; bound | failed at once: "needs UST.par.3M, which none of its (no) dependencies retrieved" |
+
+The 7B's plan bound and was approved, and could not run: binding matches what a
+step is, not whether its dependencies supply what the agent bound to it reads.
 
 Asked to plan against the whole vocabulary, as `plan-live.mjs` asks, no plan
 bound: Phi-3 gave retrieval steps a model task class (`ink.semantic`), asked
@@ -521,13 +548,17 @@ README has the cost.
   in the wrong sentence — the official *inflow* where the outflow was asked
   for, were the release to state both — passes; telling those apart is the
   Critic's job, not the reader's.
-- No model passes the Scribe's contract reliably. One of three local models
-  passed it once, on its rewrite. A frontier model is untested here (no vendor
-  key), and the uncited restatement of the question's own numbers is the most
-  common failure.
-  `plan-live.mjs` reaches a real model for the plan and executes nothing, and a
-  model's plan names its own step ids, so binding its steps to these agents is
-  the caller's: nothing here maps "retrieve the curve" to `retrievalAgent`.
+- No model passes the Scribe's contract reliably. One of four local models
+  passed it once, on its rewrite, leaning on an example that happened to be the
+  run's own. A frontier model is untested here (no vendor key), and the uncited
+  restatement of the question's own numbers is every model's failure. Whether a
+  number the analyst typed needs a source when the answer repeats it is a
+  decision about the contract, not made here: the question is not a fact on the
+  board, so it cannot be cited.
+- `bindPlan` checks a step's kind, role and task class against the roster, not
+  its inputs: a compute step with no retrieval before it binds, is approved, and
+  fails when it runs, as Qwen2.5-7B's did. Each capability would have to state
+  what it reads for binding to refuse that plan before it is shown.
 - No real positions and no live equity prices. The live run reprices a
   synthetic sleeve on the real Treasury curve; the options pricer is checked on
   illustrative inputs, since no equity price source is reachable from here

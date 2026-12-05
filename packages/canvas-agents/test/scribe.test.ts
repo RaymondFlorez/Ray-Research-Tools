@@ -31,7 +31,8 @@ describe('reading a model\'s citations', () => {
 // A scripted stand-in for the model, so the join's rounds can be checked exactly.
 const scripted = (answers: string[]) => {
   const prompts: string[] = [];
-  return { prompts, complete: async (_system: string, user: string) => { prompts.push(user); return answers.shift() ?? ''; } };
+  const systems: string[] = [];
+  return { prompts, systems, complete: async (system: string, user: string) => { systems.push(system); prompts.push(user); return answers.shift() ?? ''; } };
 };
 
 const setup = () => {
@@ -56,6 +57,8 @@ describe('a model Scribe at the join', () => {
     expect(result.join?.ok).toBe(true);
     expect(result.join?.attempts).toBe(1);
     expect(model.prompts[0]).toContain('[sleeve:pnl] P&L: -396629.47 usd');
+    // The example is the run's first fact, so a copied example is a true citation.
+    expect(model.systems[0]).toContain('for example: ... -396629.47 [sleeve:pnl] ...');
   });
 
   it('hands a mistyped number back with its correction, and passes the rewrite', async () => {
@@ -82,6 +85,21 @@ describe('a model Scribe at the join', () => {
     const result = await run({ board, agents: { scribe: scribe.agent }, join: scribe.join });
     expect(result.join?.rounds[0]?.map((f) => f.kind)).toEqual(['unsourced']);
     expect(model.prompts[1]).toContain('you wrote 10 with no fact behind it');
+    expect([result.join?.ok, result.join?.attempts]).toEqual([true, 2]);
+  });
+
+  // The question's "50" restated without its id: the one fact that is 50 is named
+  // as a candidate, and the rewrite that cites it passes.
+  it('names the one fact an uncited number could be, and passes the rewrite that cites it', async () => {
+    const { board, cells } = setup();
+    const model = scripted([
+      'A 50 basis point rise moves the sleeve -$396,629 [sleeve:pnl].',
+      'A 50 [sleeve:shock] basis point rise moves the sleeve -$396,629 [sleeve:pnl].',
+    ]);
+    const scribe = modelScribe({ complete: model.complete, factIds: ['sleeve:pnl', 'sleeve:shock'], cells: () => cells });
+    const result = await run({ board, agents: { scribe: scribe.agent }, join: scribe.join });
+    expect(result.join?.rounds[0]?.map((f) => f.kind)).toEqual(['unsourced']);
+    expect(model.prompts[1]).toContain('you wrote 50 with no citation; if it is [sleeve:shock]');
     expect([result.join?.ok, result.join?.attempts]).toEqual([true, 2]);
   });
 

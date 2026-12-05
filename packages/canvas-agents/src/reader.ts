@@ -22,7 +22,10 @@
  * fails, so nothing downstream runs on part of its inputs; what it could read
  * stays on the board. A quote is matched exactly, or failing that with
  * whitespace collapsed and typographic quotes and dashes made plain, since
- * models re-type those; nothing looser.
+ * models re-type those, and with its first letter in either case, since a
+ * quotation may open a sentence the document had in mid-flow ("Net purchases"
+ * for "...and net purchases"; Qwen2.5-7B quoted the TIC release so). Nothing
+ * looser: the span asserted is the document's own text either way.
  */
 
 import type { Fact } from './blackboard.js';
@@ -94,7 +97,10 @@ export function locateQuote(text: string, quote: string): { start: number; end: 
   const doc = normalize(text);
   const q = normalize(quote).text.trim();
   if (q === '') return undefined;
-  const at = doc.text.indexOf(q);
+  const head = q[0] as string;
+  const other = head === head.toLowerCase() ? head.toUpperCase() : head.toLowerCase();
+  let at = doc.text.indexOf(q);
+  if (at < 0 && other !== head) at = doc.text.indexOf(other + q.slice(1));
   if (at < 0) return undefined;
   return { start: doc.from[at] as number, end: (doc.from[at + q.length - 1] as number) + 1 };
 }
