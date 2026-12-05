@@ -500,12 +500,14 @@ absent; Qwen's `"none"` is a word, and is still refused. The template that
 showed `taskClass` on every step was what invited all three, and the live
 script's template now shows it only on reasoning steps.
 
-One observation about pinning, not yet explained: Phi-3's first planning answer
-of the day was a complete four-step plan, and the same pinned request (temperature
-0, seed 1) sent three more times back to back gave a different answer, the same
-each time. The first had followed other traffic to that llama.cpp server; its
-prompt cache changing how the prompt is evaluated is a plausible cause, not a
-measured one.
+Pinning, and why Phi-3's first planning answer of 1 December differed from the
+next three: llama.cpp's server evaluates only the part of a prompt it did not
+evaluate last time, so a repeat is split into different batches from a first
+asking, and batched arithmetic differs across splits. Measured 5 December: at the
+default batch size a fresh server gave one plan and every back-to-back repeat
+another, the derailed plan of 1 December; served with `--n_batch 1` the same
+request gave one answer five times, an unrelated request between. The gateway's
+README has the cost.
 
 ## What is not here
 

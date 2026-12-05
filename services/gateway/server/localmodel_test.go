@@ -70,9 +70,19 @@ func TestARealLocalModelAnswersPositionsAndAVendorNeverSeesThem(t *testing.T) {
 	}
 }
 
-// Pinned, the same request comes back the same: temperature 0 and one seed,
-// sent twice to the real model, give one answer. This is what a compute path
-// relies on, checked against the server rather than against the request.
+// Pinned, the same request comes back the same: temperature 0 and one seed
+// give one answer, from a fresh server, straight after itself, and after an
+// unrelated request. This is what a compute path relies on, checked against
+// the server rather than against the request.
+//
+// The unrelated request is there because llama.cpp's server reuses whatever
+// prefix the new prompt shares with the last one it evaluated, and evaluates
+// only the rest: the same prompt is then split into different batches, and
+// batched arithmetic is not bit-for-bit the same across splits. Phi-3-mini
+// at the default batch size gave one answer from a fresh server and another
+// on every repeat; with the prompt evaluated a token at a time (--n_batch 1)
+// it gave one answer five times, an unrelated request between. CI serves the
+// model that way.
 func TestAPinnedRequestToARealModelAnswersTheSameTwice(t *testing.T) {
 	base, model := os.Getenv("GATEWAY_LOCAL_MODEL_URL"), os.Getenv("GATEWAY_LOCAL_MODEL")
 	if base == "" || model == "" {
@@ -87,25 +97,36 @@ func TestAPinnedRequestToARealModelAnswersTheSameTwice(t *testing.T) {
 		"messages": []map[string]string{{"role": "user", "text": "A portfolio holds 1,000 shares bought at $120 and now priced at $135. What is the unrealized profit?"}},
 		"pinned":   map[string]any{"seed": 11},
 	}
-	var answers []string
-	for i := 0; i < 3; i++ {
-		code, out := call(t, srv, "POST", "/v1/chat", "pm", body)
+	ask := func(i int, b map[string]any) string {
+		code, out := call(t, srv, "POST", "/v1/chat", "pm", b)
 		if code != http.StatusOK {
 			t.Fatalf("pinned call %d: %d %v", i, code, out)
 		}
-		answers = append(answers, out["response"].(map[string]any)["text"].(string))
+		return out["response"].(map[string]any)["text"].(string)
 	}
-	if answers[0] != answers[1] || answers[1] != answers[2] {
-		t.Fatalf("pinned answers differ: %q", answers)
+	// A different question sharing only the system prompt, so the repeat that
+	// follows it reuses part of its prompt rather than all of it.
+	other := map[string]any{}
+	for k, v := range body {
+		other[k] = v
 	}
-	t.Logf("%s, pinned at seed 11, answered %q three times", model, answers[0])
+	other["messages"] = []map[string]string{{"role": "user", "text": "A bond pays a 4% coupon on 100 of face. What does it pay in a year?"}}
+	answers := []string{ask(0, body), ask(1, body)}
+	ask(2, other)
+	answers = append(answers, ask(3, body), ask(4, body))
+	for _, a := range answers[1:] {
+		if a != answers[0] {
+			t.Fatalf("pinned answers differ (fresh, repeat, after an unrelated request, repeat): %q", answers)
+		}
+	}
+	t.Logf("%s, pinned at seed 11, answered %q four times, an unrelated request between", model, answers[0])
 	pinned := 0
 	for _, r := range trail.Records() {
 		if r.Outcome == "sent: positions, pinned at temperature 0, seed 11" {
 			pinned++
 		}
 	}
-	if pinned != 3 {
-		t.Errorf("%d pinned dispatches on the trail, want 3: %+v", pinned, trail.Records())
+	if pinned != 5 {
+		t.Errorf("%d pinned dispatches on the trail, want 5: %+v", pinned, trail.Records())
 	}
 }

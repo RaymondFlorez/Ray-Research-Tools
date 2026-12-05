@@ -120,8 +120,8 @@ Anthropic's API is the other provider host this environment reaches. Measured:
   documented API. CI's `real-model` job runs both local-model tests on every push: it
   downloads the 360M weights, checks them against the published hash, and serves them with
   llama.cpp on the runner's CPU. One sends positions to the model and none to a vendor; the
-  other sends one pinned request three times and requires one answer (unpinned, the same
-  question got $15, $0 and $35 on three calls).
+  other sends one pinned request four times, an unrelated one between, and requires one
+  answer (unpinned, the same question got $15, $0 and $35 on three calls).
 - **Text in, text out.** No streaming, tools, images, structured output or thinking controls.
 - **A model with no system role needs `systemAsUser`.** Some open-weight chat templates
   render only user and assistant turns, and the server drops a system message without an
@@ -136,11 +136,20 @@ Anthropic's API is the other provider host this environment reaches. Measured:
   parameter, and there is no seed), so a pinned request to an Anthropic provider is refused
   with a 422 before anything is written or sent, and the listing says `pins: false`. An
   unpinned request sends no sampling parameters anywhere. Whether a server's temperature 0
-  is actually reproducible is the server's; see the router's README for what llama.cpp did.
-  Back to back it was, every time it was asked; across other traffic it may not be: on
-  1 December 2026 Phi-3-mini's first answer to a pinned planning request differed from the
-  next three, which agreed with each other (`canvas-agents`' README). Prompt caching in the
-  server is a plausible cause and has not been measured.
+  is actually reproducible is the server's, and llama.cpp's is only at a fixed batch split.
+  Its server keeps the last prompt it evaluated and evaluates only what a new prompt does
+  not share with it, so the same prompt is split into different batches depending on what
+  came before, and batched arithmetic differs across splits. Measured 5 December 2026 on
+  Phi-3-mini (Q4, CPU) with a 224-token planning prompt: at the default batch size a fresh
+  server gave one answer and every repeat, which reused all but the last prompt token, gave
+  another; after an unrelated request, which shared only the instructions, it gave the first
+  again. Started with `--n_batch 1`, the prompt is evaluated a token at a time whatever was
+  shared, and the same request gave one answer five times, an unrelated request between. The
+  two settings give different answers to the same request, so a pin holds for one server
+  configuration. The cost is prompt evaluation: 22 ms per token batched against about 240 ms one at
+  a time on these CPUs, the same as generation, which is unchanged. CI serves its model
+  with `--n_batch 1`, and the pinned test sends the request fresh, twice, after an unrelated
+  request and once more.
 - **Identity is picasso-auth's session token**, as at the data plane, with the same
   `-dev-identity` escape for development, and the same revocation list: a logged-out session
   is refused within five seconds.

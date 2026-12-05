@@ -199,7 +199,7 @@ jobs:
           echo "$MODEL_SHA256  $HOME/models/$MODEL_FILE" | sha256sum -c
       - name: serve it
         run: |
-          nohup python -m llama_cpp.server --model ~/models/$MODEL_FILE --host 127.0.0.1 --port 8081 --n_ctx 2048 --model_alias smollm2-360m > server.log 2>&1 &
+          nohup python -m llama_cpp.server --model ~/models/$MODEL_FILE --host 127.0.0.1 --port 8081 --n_ctx 2048 --n_batch 1 --model_alias smollm2-360m > server.log 2>&1 &
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:8081/v1/models >/dev/null && exit 0; sleep 1; done
           cat server.log; exit 1
       - name: positions to a real model through the gateway, never to a vendor; pinned, the same answer every time

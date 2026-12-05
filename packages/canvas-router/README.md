@@ -321,7 +321,10 @@ fingerprint of every answer, on all 20 statements; 13 accepted in each, all righ
 each, and all 94 on the trail as "pinned at temperature 0, seed 1". The unpinned runs of the
 same 20 had accepted 10, 11 and 15, so the drift was sampling, and pinning removes it on this
 server and these CPUs. A different build or hardware may change the arithmetic and with it the
-answers; that is not measured here.
+answers; that is not measured here. Nor is the batch size, which does: llama.cpp evaluates only
+the part of a prompt it did not evaluate last time, and a different batch split gave Phi-3-mini a
+different answer to the same pinned request. `--n_batch 1` removes the dependence, at the cost
+of evaluating the prompt a token at a time (the gateway's README).
 
 A pinned retry is the same request at the same seed, so with `determinismRequired` the cascade
 escalates at the first failure instead of retrying on the tier. Claude takes no temperature and
