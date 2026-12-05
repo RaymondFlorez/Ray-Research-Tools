@@ -100,7 +100,7 @@ name.
 npm install
 npm run build        # dependency order; typecheck resolves packages through dist
 npm run typecheck
-npm test             # 1,923 TypeScript tests across 16 packages and the services
+npm test             # 1,935 TypeScript tests across 16 packages and the services
 
 # see it run
 node scripts/serve.mjs                          # http://localhost:8123/
@@ -110,7 +110,7 @@ node apps/canvas-demo/scripts/collab-shots.mjs  # collab: cuts the link, edits b
 node apps/canvas-demo/scripts/gl-shots.mjs      # webgl: verifies the shaders draw, measures 500..10,000 nodes
 
 # the Rust pricing core
-cd crates/pricing-core && cargo test --release   # 247 tests
+cd crates/pricing-core && cargo test --release   # 249 tests
 cargo run --release --example grid_bench --manifest-path crates/pricing-core/Cargo.toml
 node scripts/verify-wasm-parity.mjs             # native vs WASM, bit for bit
 

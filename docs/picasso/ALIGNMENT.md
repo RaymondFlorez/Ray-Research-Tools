@@ -11,17 +11,18 @@ and does not measure anything itself. Re-audit it when a README's figure changes
 | **Infra** | Needs a system this repository does not contain (a datastore, a feed, a cluster, a model) — the seam it would plug into is built |
 | **Refused** | The PRD names it and defines nothing to build; inventing it would misrepresent a real methodology |
 
-Last audited on 1 December 2026 at commit f2e7447, from a fresh clone with no build output
-(no `dist` and no `target` before the build): build, typecheck, 1,923 TypeScript tests, 249
+Last audited on 5 December 2026 at commit cf9b68f, from a fresh clone with no build output
+(no `dist` and no `target` before the build): build, typecheck, 1,935 TypeScript tests, 249
 Rust tests, 5,797-value WASM parity (bit-identical), 50 data plane and 32 gateway Go tests on
-Postgres, the gateway's two real-model tests against a local SmolLM2-360M (the one live call
-to api.anthropic.com skipped, for want of a key), 21 collaboration and 35 picasso-auth tests
-on Postgres, the 31-check historical-morning script through the Go service, and fourteen
-headless-browser demo scripts. All green, nothing failed. The 40-leg book's in-browser full
-reprice ran at 28.8ms p50 and 45.8ms p95 over 41 runs, where the last audit's single cold
-run had 2% of headroom under 90ms; a spot tick ran at 5.8ms p50. CI
-(`.github/workflows/ci.yml`) repeats all of it on every push, in six jobs. The audit before,
-on 24 November at c6cf489, measured 1,867 TypeScript tests, 247 Rust tests and 49 data plane
+Postgres, the gateway's two real-model tests against a local SmolLM2-360M served with
+`--n_batch 1` (the one live call to api.anthropic.com skipped, for want of a key), 21
+collaboration and 35 picasso-auth tests on Postgres, the 31-check historical-morning script
+through the Go service, and fourteen headless-browser demo scripts. All green, nothing
+failed. The 40-leg book's in-browser full reprice ran at 27.2ms p50 and 28.1ms p95 over 41
+runs, and a spot tick at 5.5ms p50. CI (`.github/workflows/ci.yml`) repeats all of it on
+every push, in six jobs. The audit before, on 1 December at f2e7447, measured 1,923
+TypeScript tests and the full reprice at 28.8ms p50 and 45.8ms p95; on 24 November at
+c6cf489, 1,867 TypeScript tests, 247 Rust tests and 49 data plane
 and 30 gateway Go tests; on 9 November, 1,845 TypeScript tests; when this file was added,
 1,686 TypeScript tests, 228 Rust tests, 5,379-value parity and eight browser checks.
 
