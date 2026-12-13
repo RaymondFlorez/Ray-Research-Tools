@@ -443,7 +443,9 @@ through it; the WASM module keeps one, and `pc_grid_cache_clear` empties it.
 off the cache cannot pass for a full reprice. On the hardest book — 40 American legs at
 Standard — a spot tick solves none and reprices in Chromium at 9.2–9.7ms p50, against
 52–55ms for the full reprice (`scripts/bench-grid-wasm.mjs`, which reports the two as
-separate rows). Tables are shared rather than copied: copying 2.3KB in and out of the
+separate rows). On a second machine, 13 December, whose CPU runs `grid_bench` 1.36 times
+faster (22.2ms p50 for this book against 30.2ms), the full reprice is 37.5ms p50 and 37.9ms
+p95 in Chromium: inside the 40ms target there, outside it on the first. Tables are shared rather than copied: copying 2.3KB in and out of the
 map cost a full reprice 3–5% in an interleaved comparison with the module before the
 cache, and sharing them brought that to within 1% either way. `tests/pricing.rs` holds a
 session through one cache — spot ticks, a change of decay, of quality and of market, an
