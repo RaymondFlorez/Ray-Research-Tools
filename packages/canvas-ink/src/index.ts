@@ -11,5 +11,6 @@ export * from './recognize.js';
 export * from './stroke.js';
 export * from './ribbon.js';
 export * from './semantic.js';
+export * from './moves.js';
 export * from './curve.js';
 export * from './frechet.js';

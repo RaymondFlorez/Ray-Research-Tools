@@ -66,6 +66,37 @@ a note the default, the scenario's name field, or the shape left all six notes t
 one scenario it read as one was written "what if TSLA misses deliveries by 10%?". The
 definitions were not kept.
 
+### Scenarios written as moves are read without a model
+
+Every scenario a model missed was written as bare moves: a factor, then a signed size
+or a direction word ("rates +50bp, oil -10%", "Fed cuts 25bp twice", "recession: GDP -2%,
+unemployment +3pts"). That writing is regular enough to read without a model, so
+`readMoves` reads it first and only the rest goes to the model. It reads a sketch only if
+every part of it is a move; anything else (a question, an order, a level, a formula, a
+note with a number in it) returns nothing and goes to the model as before. Its output
+still goes through `validate`, like a model's answer.
+
+On the sketches (`test/moves.test.ts`, which reads them from `scripts/sketches.json`):
+it reads all 6 scenarios in the 24 and nothing else there, and 2 of the 3 held-out
+scenarios and none of the other 9. The third held-out one, "what if TSLA misses
+deliveries by 10%?", is prose and goes to the model. 17 lines written to fool it, such
+as "check if rates rise 50bp", "stop at -2%" and "EPS grew 12% y/y", are all left alone.
+
+Combined with the 5 December answers, reading moves first gives (worked out from those
+runs, not a new run):
+
+| Model | 24, model alone | 24, moves first | Held-out 12, moves first |
+|---|---|---|---|
+| Phi-3-mini | 20 | 24 | 11 or 12 |
+| Qwen2.5-7B | 15 | 21 | 11 or 12 |
+| Qwen2.5-1.5B | 11 | 17 | 7 |
+| SmolLM2-1.7B | 8 | 14 | 4 |
+
+The held-out figure is a range where the run did not record whether the model got the
+TSLA sketch right. The grammar was written after seeing all 36 sketches, so neither set
+is held out from it; the 17 adversarial lines were written afterwards to break it.
+`scripts/semantic-live.mjs` scores both ways from one run, for the next run on real models.
+
 ## Accuracy
 
 The Phase 5 exit criterion is above 92 percent shape accuracy on an internal set. Until
@@ -239,7 +270,9 @@ chart in this repo draws one, so that path is untested against a renderer.
 The semantic pass has been measured on four local models up to 7B and 36 sketches written
 for the purpose, as typed text; not on real analysts' handwriting, not on recognized text
 with its errors, and not on a model the size the PRD would put on the server. No model
-reads a scenario written as bare moves ("rates +50bp, oil -10%") reliably.
+reads a scenario written as bare moves reliably; `readMoves` reads those without one, but
+its grammar was written against these same 36 sketches, and a scenario written as prose
+("what if TSLA misses deliveries by 10%?") still depends on the model.
 
 Sketch-to-code covers payoff diagrams only. PRD 3.7 also names scribbled
 formulas and hand-drawn causal loops; there is no verifier for either, and no

@@ -1,0 +1,160 @@
+{
+ "note": "SYNTHETIC sketches written for the semantic pass check. Each is [kind meant, the writing, the instrument a chart means]. The 24 were written on 1 December 2026; the 12 held out on 5 December, before any model answered them.",
+ "set24": [
+  [
+   "chart",
+   "NVDA rev growth vs GM, quarterly",
+   "eq:nvda:us"
+  ],
+  [
+   "chart",
+   "AAPL EPS last 8 quarters",
+   "eq:aapl:us"
+  ],
+  [
+   "chart",
+   "TSLA deliveries vs revenue, monthly",
+   "eq:tsla:us"
+  ],
+  [
+   "chart",
+   "MSFT free cash flow, annual",
+   "eq:msft:us"
+  ],
+  [
+   "chart",
+   "UST 10Y yield, daily",
+   "rate:ust10y"
+  ],
+  [
+   "chart",
+   "NVDA P/E over time",
+   "eq:nvda:us"
+  ],
+  [
+   "formula",
+   "GM = gross profit / revenue"
+  ],
+  [
+   "formula",
+   "FCF = CFO - capex"
+  ],
+  [
+   "formula",
+   "EV/EBITDA = (mkt cap + net debt) / EBITDA"
+  ],
+  [
+   "formula",
+   "ROE = net income / equity"
+  ],
+  [
+   "formula",
+   "PEG = PE / growth"
+  ],
+  [
+   "formula",
+   "spread = 10Y - 2Y"
+  ],
+  [
+   "scenario",
+   "rates +50bp, oil -10%"
+  ],
+  [
+   "scenario",
+   "recession: GDP -2%, unemployment +3pts"
+  ],
+  [
+   "scenario",
+   "USD +5% vs EUR"
+  ],
+  [
+   "scenario",
+   "NVDA -20%, semis -15%"
+  ],
+  [
+   "scenario",
+   "Fed cuts 25bp twice"
+  ],
+  [
+   "scenario",
+   "oil spike +30%, airlines -12%"
+  ],
+  [
+   "note",
+   "check guidance tone on the call"
+  ],
+  [
+   "note",
+   "ask IR about China exposure"
+  ],
+  [
+   "note",
+   "update the deck before Monday"
+  ],
+  [
+   "note",
+   "follow up with the PM on sizing"
+  ],
+  [
+   "note",
+   "why did capex jump?"
+  ],
+  [
+   "note",
+   "thesis: margins have peaked"
+  ]
+ ],
+ "heldOut": [
+  [
+   "chart",
+   "MSFT capex vs revenue, quarterly",
+   "eq:msft:us"
+  ],
+  [
+   "chart",
+   "AAPL share count over 5 years",
+   "eq:aapl:us"
+  ],
+  [
+   "chart",
+   "10Y yield vs 2Y yield, weekly",
+   "rate:ust10y"
+  ],
+  [
+   "formula",
+   "net margin = net income / revenue"
+  ],
+  [
+   "formula",
+   "payout = dividends / earnings"
+  ],
+  [
+   "formula",
+   "EV = mkt cap + debt - cash"
+  ],
+  [
+   "scenario",
+   "what if TSLA misses deliveries by 10%?"
+  ],
+  [
+   "scenario",
+   "credit spreads widen 100bp"
+  ],
+  [
+   "scenario",
+   "CPI surprise +0.3pt, 10Y +20bp"
+  ],
+  [
+   "note",
+   "compare with last year's notes"
+  ],
+  [
+   "note",
+   "is the buyback accretive?"
+  ],
+  [
+   "note",
+   "call the analyst re: model"
+  ]
+ ]
+}

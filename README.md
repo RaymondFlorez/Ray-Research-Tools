@@ -100,7 +100,7 @@ name.
 npm install
 npm run build        # dependency order; typecheck resolves packages through dist
 npm run typecheck
-npm test             # 1,935 TypeScript tests across 16 packages and the services
+npm test             # 1,940 TypeScript tests across 16 packages and the services
 
 # see it run
 node scripts/serve.mjs                          # http://localhost:8123/
