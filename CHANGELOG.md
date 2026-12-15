@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **RAG on pgvector in production.** With a database configured, retrieval uses the
+  shared, persistent `rag_chunks` store instead of a per-process in-memory index.
+  Seeding loads the demo corpus there.
+- **`python -m geoglobe_api.rag.ingest`** loads your own geo-tagged documents. Files are
+  validated first; re-ingesting a document id replaces it.
+- **Fix: RAG returned nothing on pgvector.** Migration 002 built an ivfflat index on an
+  empty table, and measured recall was 0 of 5 documents. Migration 003 replaces it with
+  HNSW (5 of 5).
+- **Fix: re-ingesting duplicated or kept stale chunks.** It duplicated them in memory,
+  and on Postgres it kept the old text and extra chunks. Both stores now replace at the
+  document level.
+- **Postgres integration tests** (migrations, HNSW, ingest, search, bbox, replace) run in
+  CI against the real db image.
+- The smoke test warns instead of failing on an empty RAG corpus.
+
 ## v0.1.0 — first release
 
 The full 12-step build from `docs/BUILD_PROMPTS.md`.

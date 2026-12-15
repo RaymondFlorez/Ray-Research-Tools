@@ -44,7 +44,11 @@ def _in_bbox(lng: float, lat: float, bbox: BBox) -> bool:
 
 
 class VectorStore(Protocol):
-    def add(self, chunks: list[Chunk]) -> None: ...
+    def add(self, chunks: list[Chunk]) -> None:
+        """Store chunks, first removing every existing chunk of the same documents, so
+        re-ingesting an edited (or shortened) document replaces it cleanly."""
+        ...
+
     def search(self, query_vec: list[float], k: int, bbox: BBox | None) -> list[RagHit]: ...
     def count(self) -> int: ...
 
@@ -54,7 +58,8 @@ class InMemoryVectorStore:
         self._chunks: list[Chunk] = []
 
     def add(self, chunks: list[Chunk]) -> None:
-        self._chunks.extend(chunks)
+        doc_ids = {c.doc_id for c in chunks}
+        self._chunks = [c for c in self._chunks if c.doc_id not in doc_ids] + list(chunks)
 
     def count(self) -> int:
         return len(self._chunks)

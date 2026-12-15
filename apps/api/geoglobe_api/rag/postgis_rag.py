@@ -1,7 +1,9 @@
 """pgvector-backed VectorStore (production path for RAG).
 
-Not exercised by the offline suite (which uses InMemoryVectorStore); this is the real
-retrieval code used when a pgvector-enabled Postgres is configured. Embeddings are
+Used whenever GEOGLOBE_DATABASE_URL is set. The offline suite covers the shared
+contract through InMemoryVectorStore; tests/test_pg_integration.py exercises this class
+against a real pgvector database when GEOGLOBE_TEST_DATABASE_URL is set, and the
+deploy smoke test hits it end to end. Embeddings are
 L2-normalized, so cosine distance ranks the same as inner product.
 """
 
@@ -25,14 +27,19 @@ class PgVectorStore:
             return int(conn.execute(text("SELECT count(*) FROM rag_chunks")).scalar() or 0)
 
     def add(self, chunks: list[Chunk]) -> None:
+        # Document-level replace in one transaction: readers never see a half-updated doc.
+        doc_ids = sorted({c.doc_id for c in chunks})
         with self._engine.begin() as conn:
+            if doc_ids:
+                conn.execute(
+                    text("DELETE FROM rag_chunks WHERE doc_id = ANY(:ids)"), {"ids": doc_ids}
+                )
             for c in chunks:
                 conn.execute(
                     text(
                         "INSERT INTO rag_chunks (id, doc_id, title, content, geom, embedding) "
                         "VALUES (:id, :doc, :title, :content, "
-                        "ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), CAST(:emb AS vector)) "
-                        "ON CONFLICT (id) DO UPDATE SET embedding = EXCLUDED.embedding"
+                        "ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), CAST(:emb AS vector))"
                     ),
                     {
                         "id": c.id,

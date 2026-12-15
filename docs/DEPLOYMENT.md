@@ -170,14 +170,54 @@ Anthropic key. `scripts/smoke-test.sh` wraps it for the compose stack and runs i
 **through nginx**, so the proxy and the WebSocket upgrade are exercised too. CI runs this
 on every push with the demo LLM (`deploy-smoke` job).
 
-## 5. Operations notes and known limits (v0.1)
+## 5. Your own documents (RAG corpus)
+
+With a database configured, retrieval runs on pgvector (`rag_chunks`, HNSW index), so
+the corpus persists and every API replica shares it. Seeding loads the bundled demo
+documents. To add your own, write a JSON array of geo-tagged documents:
+
+```json
+[
+  {
+    "id": "tohoku-2011",
+    "title": "2011 Tōhoku earthquake",
+    "longitude": 142.37,
+    "latitude": 38.32,
+    "text": "Paragraphs of text…"
+  }
+]
+```
+
+Then load it:
+
+```bash
+docker compose -f docker-compose.prod.yml cp my-docs.json api:/tmp/my-docs.json
+docker compose -f docker-compose.prod.yml exec api python -m geoglobe_api.rag.ingest /tmp/my-docs.json
+```
+
+On Kubernetes, use `kubectl cp` to the API pod's `/tmp` (the only writable path), then
+the same `kubectl exec`.
+
+- `id` is the document's stable key. Re-ingesting an id replaces all of that document's
+  chunks, including when it gets shorter.
+- Each document needs a location, because results are pinned to the globe and can be
+  limited to the current view.
+- The file is validated before anything is written: coordinates must be in range and
+  ids unique.
+- Long texts are split by paragraph, then by length.
+
+Without a database (dev), RAG uses an in-memory index of the bundled documents.
+
+## 6. Operations notes and known limits (v0.1)
 
 - **Database migrations:** see [runbooks/database-migrations.md](runbooks/database-migrations.md).
 - **Backups:** the compose volume `geoglobe_db-data` and the StatefulSet PVC hold all
-  durable state. Use `pg_dump` or your provider's snapshots. Redis is a cache only and
-  needs no backup.
-- **RAG corpus:** v0.1 serves RAG from an in-memory index seeded at startup. The
-  pgvector-backed store (`PgVectorStore`) and its table exist but aren't wired in yet.
+  durable state, including the RAG corpus. Use `pg_dump` or your provider's snapshots.
+  Redis is a cache only and needs no backup.
+- **Embeddings** come from a dependency-free hashing embedder (256 dimensions). It works
+  for keyword-like matching but not true semantic similarity. Swapping in a model
+  embedder means changing the `Embedder`, the column dimension (new migration) and
+  re-ingesting.
 - **Traces** (`/traces`) are kept in memory per API process, so with several replicas
   each pod shows only its own. Ship them to a log or trace backend for a fleet-wide view.
 - **Sign-in** is operator-issued tokens. Use an OIDC-aware proxy for real user management.

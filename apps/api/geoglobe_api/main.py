@@ -20,7 +20,7 @@ from .models import (
     SqlQueryRequest,
     SqlQueryResponse,
 )
-from .rag import RagService, build_seeded_service
+from .rag import RagService, build_rag_service
 from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
 from .security import AuthContext, JwtError, authenticate_ws, require_auth
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
@@ -42,7 +42,7 @@ def get_cache() -> CacheBackend:
 def get_rag() -> RagService:
     global _rag_singleton
     if _rag_singleton is None:
-        _rag_singleton = build_seeded_service()
+        _rag_singleton = build_rag_service(get_settings().database_url)
     return _rag_singleton
 
 

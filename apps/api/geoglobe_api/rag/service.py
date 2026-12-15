@@ -64,6 +64,20 @@ class RagService:
 
 
 def build_seeded_service() -> RagService:
+    """In-memory service preloaded with the bundled documents (dev, tests)."""
     svc = RagService()
     svc.ingest_seed()
     return svc
+
+
+def build_rag_service(database_url: str | None) -> RagService:
+    """pgvector-backed when a database is configured (the corpus lives in `rag_chunks`
+    and is loaded by `python -m geoglobe_api.seed` or `python -m geoglobe_api.rag.ingest`);
+    otherwise the seeded in-memory service."""
+    if not database_url:
+        return build_seeded_service()
+    from sqlalchemy import create_engine  # lazy: the offline suite needs no DB driver
+
+    from .postgis_rag import PgVectorStore
+
+    return RagService(store=PgVectorStore(create_engine(database_url, pool_pre_ping=True)))

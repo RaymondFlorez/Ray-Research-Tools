@@ -50,6 +50,12 @@ def seed() -> int:
             )
             inserted += 1
     print(f"Seeded {inserted} earthquakes")
+
+    # The demo RAG corpus goes into pgvector alongside the demo dataset.
+    from .rag.ingest import ingest_file
+    from .rag.service import DATA as RAG_DOCS
+
+    print(f"Seeded {ingest_file(RAG_DOCS)} RAG chunks")
     return inserted
 
 

@@ -83,3 +83,35 @@ def test_agent_retrieves_then_pins_annotations():
     assert pinned[0]["longitude"] == 160.0
     assert "Ring of Fire" in pinned[0]["text"]
     assert events[-1].type == "done"
+
+
+def test_reingesting_a_document_replaces_its_chunks():
+    from geoglobe_api.rag import RagService
+
+    svc = RagService()
+    doc = {"id": "d1", "title": "T", "longitude": 0, "latitude": 0}
+    svc.ingest([{**doc, "text": "first paragraph\n\nsecond paragraph\n\nthird"}])
+    assert svc.count() == 3
+    svc.ingest([{**doc, "text": "rewritten as one paragraph"}])
+    assert svc.count() == 1  # stale chunks from the longer version are gone
+    assert svc.search("rewritten")[0].text == "rewritten as one paragraph"
+
+
+def test_document_files_are_validated(tmp_path):
+    import pytest
+
+    from geoglobe_api.rag.ingest import load_documents
+    from geoglobe_api.rag.service import DATA
+
+    assert len(load_documents(DATA)) > 0  # the bundled corpus is valid
+
+    bad = tmp_path / "bad.json"
+    bad.write_text('[{"id": "x", "title": "X", "text": "t", "longitude": 200, "latitude": 0}]')
+    with pytest.raises(ValueError, match="longitude"):
+        load_documents(bad)
+
+    dupes = tmp_path / "dupes.json"
+    doc = '{"id": "x", "title": "X", "text": "t", "longitude": 1, "latitude": 1}'
+    dupes.write_text(f"[{doc}, {doc}]")
+    with pytest.raises(ValueError, match="duplicate"):
+        load_documents(dupes)
