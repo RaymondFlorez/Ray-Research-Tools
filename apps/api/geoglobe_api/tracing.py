@@ -2,18 +2,20 @@
 
 Every NL query records a `Trace`: the ordered tool calls (name, category, error), the
 scene patches emitted, flat spans spanning request → agent turns → tools, and
-accumulated token usage with a cost estimate. Traces live in a bounded in-memory ring
-(swap for a durable store in production) and are exposed via GET /traces. An
+accumulated token usage with a cost estimate. Traces are kept in a bounded store,
+an in-memory ring per process by default or a Redis list shared by every API replica when
+GEOGLOBE_REDIS_URL is set, and are exposed via GET /traces. An
 OpenTelemetry exporter can be attached to `Span` without changing callers.
 """
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from collections import deque
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 # Per-model USD price per 1M tokens (input, output). Source: model catalog.
 _PRICES: dict[str, tuple[float, float]] = {
@@ -97,8 +99,16 @@ class TraceRecorder:
         return self.trace
 
 
-class TraceStore:
-    """Bounded in-memory ring of recent traces."""
+class TraceStore(Protocol):
+    """Bounded store of recent traces, newest first. Values are JSON-ready dicts."""
+
+    def add(self, trace: Trace) -> None: ...
+    def list(self) -> list[dict[str, Any]]: ...
+    def get(self, trace_id: str) -> dict[str, Any] | None: ...
+
+
+class InMemoryTraceStore:
+    """Per-process ring. With several API replicas each sees only its own traces."""
 
     def __init__(self, capacity: int = 200) -> None:
         self._traces: deque[Trace] = deque(maxlen=capacity)
@@ -106,8 +116,45 @@ class TraceStore:
     def add(self, trace: Trace) -> None:
         self._traces.append(trace)
 
-    def list(self) -> list[Trace]:
-        return list(reversed(self._traces))
+    def list(self) -> list[dict[str, Any]]:
+        return [t.to_dict() for t in reversed(self._traces)]
 
-    def get(self, trace_id: str) -> Trace | None:
-        return next((t for t in self._traces if t.id == trace_id), None)
+    def get(self, trace_id: str) -> dict[str, Any] | None:
+        return next((t.to_dict() for t in self._traces if t.id == trace_id), None)
+
+
+class RedisTraceStore:
+    """Fleet-wide ring in a Redis list shared by all API replicas.
+
+    LPUSH + LTRIM run in one MULTI/EXEC, so concurrent writers can't overshoot the bound.
+    Lookups scan the (small, bounded) list, so there's no per-trace key to expire."""
+
+    KEY = "geoglobe:traces"
+
+    def __init__(self, client: Any, capacity: int = 200) -> None:
+        self._client = client
+        self._capacity = capacity
+
+    @classmethod
+    def from_url(cls, url: str, capacity: int = 200) -> "RedisTraceStore":  # pragma: no cover
+        import redis  # lazy: the offline suite doesn't need the package
+
+        return cls(redis.Redis.from_url(url), capacity)
+
+    def add(self, trace: Trace) -> None:
+        pipe = self._client.pipeline(transaction=True)
+        pipe.lpush(self.KEY, json.dumps(trace.to_dict()))
+        pipe.ltrim(self.KEY, 0, self._capacity - 1)
+        pipe.execute()
+
+    def list(self) -> list[dict[str, Any]]:
+        return [json.loads(raw) for raw in self._client.lrange(self.KEY, 0, -1)]
+
+    def get(self, trace_id: str) -> dict[str, Any] | None:
+        return next((t for t in self.list() if t["id"] == trace_id), None)
+
+
+def build_trace_store(redis_url: str | None, capacity: int) -> TraceStore:
+    if redis_url:
+        return RedisTraceStore.from_url(redis_url, capacity)
+    return InMemoryTraceStore(capacity)

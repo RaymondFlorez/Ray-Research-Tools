@@ -50,20 +50,22 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install API (dev extras)
+      - name: Install API (dev + cache extras)
         working-directory: apps/api
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,cache]"
 
-      - name: Start PostGIS + pgvector for integration tests
+      - name: Start PostGIS + pgvector and Redis for integration tests
         run: |
+          docker run -d --name redistest -p 56379:6379 redis:7-alpine
           docker build -t geoglobe/db infra/db
           docker run -d --name pgtest -p 55432:5432 -e POSTGRES_PASSWORD=test geoglobe/db
           for i in $(seq 1 60); do docker exec pgtest pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
 
-      - name: Test API (unit + Postgres integration)
+      - name: Test API (unit + Postgres/Redis integration)
         working-directory: apps/api
         env:
           GEOGLOBE_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:55432/postgres
+          GEOGLOBE_TEST_REDIS_URL: redis://localhost:56379/15
         run: pytest -q -rs
 
   e2e:

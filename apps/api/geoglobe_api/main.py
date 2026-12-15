@@ -25,7 +25,7 @@ from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
 from .security import AuthContext, JwtError, authenticate_ws, require_auth
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
 from .tiles import InvalidTile, validate_tile
-from .tracing import TraceRecorder, TraceStore
+from .tracing import TraceRecorder, TraceStore, build_trace_store
 
 _rag_singleton: RagService | None = None
 _trace_store: TraceStore | None = None
@@ -49,7 +49,8 @@ def get_rag() -> RagService:
 def get_trace_store() -> TraceStore:
     global _trace_store
     if _trace_store is None:
-        _trace_store = TraceStore(get_settings().trace_buffer_size)
+        settings = get_settings()
+        _trace_store = build_trace_store(settings.redis_url, settings.trace_buffer_size)
     return _trace_store
 
 
@@ -190,14 +191,14 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
         _auth: AuthContext = Depends(require_auth),
     ) -> list[dict]:
         """Recent NL-query traces: tool calls, patches, spans, tokens, cost. Replayable."""
-        return [t.to_dict() for t in get_trace_store().list()]
+        return get_trace_store().list()
 
     @app.get("/traces/{trace_id}")
     def get_trace(trace_id: str, _auth: AuthContext = Depends(require_auth)) -> dict:
         trace = get_trace_store().get(trace_id)
         if trace is None:
             raise HTTPException(status_code=404, detail="trace not found")
-        return trace.to_dict()
+        return trace
 
     @app.websocket("/ws/agent")
     async def agent_ws(ws: WebSocket) -> None:

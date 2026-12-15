@@ -66,6 +66,18 @@ docker compose -f docker-compose.prod.yml up -d --build   # migrate runs before 
 ./scripts/smoke-test.sh --no-build
 ```
 
+### Scaling the API
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --no-build --scale api=3
+docker compose -f docker-compose.prod.yml restart web
+```
+
+nginx resolves `api` once at startup, so restart `web` after changing the replica count,
+or new replicas won't get traffic. The query cache and agent traces live in Redis, so
+every replica sees the same ones. On Kubernetes, scale the `geoglobe-api` Deployment;
+no restart is needed, because the web pods proxy through a Service address.
+
 ---
 
 ## 2. Kubernetes
@@ -139,24 +151,24 @@ With `GEOGLOBE_ENVIRONMENT=production`, the API **refuses to start** if:
 
 `GEOGLOBE_AUTH_REQUIRED=true` without a secret also fails, in any environment.
 
-| Variable                                              | Default             | Notes                                                         |
-| ----------------------------------------------------- | ------------------- | ------------------------------------------------------------- |
-| `GEOGLOBE_ENVIRONMENT`                                | `development`       | `production` enables the startup checks above                 |
-| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)   | `postgresql+psycopg://user:pass@host:5432/db`                 |
-| `GEOGLOBE_REDIS_URL`                                  | unset (per-process) | Shared cache across replicas                                  |
-| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`               | `/query/geo` result TTL                                       |
-| `GEOGLOBE_AUTH_REQUIRED`                              | `false`             | `.env.example` and k8s set `true`                             |
-| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset               | HS256 signing secret / expected `aud`                         |
-| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`         | `demo` = deterministic, key-free (tests/demos)                |
-| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset               | Falls back to the SDK's own env lookup                        |
-| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet       | Model routing for the agent                                   |
-| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                | Agent loop cap                                                |
-| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`     | Query guardrails                                              |
-| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`               | Recent agent traces kept per process (`/traces`)              |
-| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports | JSON list; only needed for cross-origin frontends             |
-| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                | `/app/migrations` in the image, `infra/db/init` in a checkout |
-| `WEB_CONCURRENCY`                                     | `1`                 | Uvicorn workers per container (scale replicas instead)        |
-| `API_UPSTREAM` (web image)                            | `http://api:8000`   | Where nginx proxies `/api`                                    |
+| Variable                                              | Default             | Notes                                                           |
+| ----------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
+| `GEOGLOBE_ENVIRONMENT`                                | `development`       | `production` enables the startup checks above                   |
+| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)   | `postgresql+psycopg://user:pass@host:5432/db`                   |
+| `GEOGLOBE_REDIS_URL`                                  | unset (per-process) | Shared cache across replicas                                    |
+| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`               | `/query/geo` result TTL                                         |
+| `GEOGLOBE_AUTH_REQUIRED`                              | `false`             | `.env.example` and k8s set `true`                               |
+| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset               | HS256 signing secret / expected `aud`                           |
+| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`         | `demo` = deterministic, key-free (tests/demos)                  |
+| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset               | Falls back to the SDK's own env lookup                          |
+| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet       | Model routing for the agent                                     |
+| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                | Agent loop cap                                                  |
+| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`     | Query guardrails                                                |
+| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`               | Recent agent traces kept (`/traces`); shared via Redis when set |
+| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports | JSON list; only needed for cross-origin frontends               |
+| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                | `/app/migrations` in the image, `infra/db/init` in a checkout   |
+| `WEB_CONCURRENCY`                                     | `1`                 | Uvicorn workers per container (scale replicas instead)          |
+| `API_UPSTREAM` (web image)                            | `http://api:8000`   | Where nginx proxies `/api`                                      |
 
 ---
 
@@ -218,6 +230,9 @@ Without a database (dev), RAG uses an in-memory index of the bundled documents.
   for keyword-like matching but not true semantic similarity. Swapping in a model
   embedder means changing the `Embedder`, the column dimension (new migration) and
   re-ingesting.
-- **Traces** (`/traces`) are kept in memory per API process, so with several replicas
-  each pod shows only its own. Ship them to a log or trace backend for a fleet-wide view.
+- **Traces** (`/traces`) go to a Redis list shared by all replicas whenever
+  `GEOGLOBE_REDIS_URL` is set (Compose and the k8s base both set it). The list keeps
+  the last `GEOGLOBE_TRACE_BUFFER_SIZE` traces and is lost if Redis restarts. For
+  long-term history, ship traces to a log or trace backend. Without Redis, each process
+  keeps its own ring.
 - **Sign-in** is operator-issued tokens. Use an OIDC-aware proxy for real user management.

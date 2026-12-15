@@ -13,7 +13,7 @@ from geoglobe_api.config import get_settings
 from geoglobe_api.main import create_app
 from geoglobe_api.repository import InMemoryRepository
 from geoglobe_api.security import JwtError, scopes_from_claims, sign_jwt, verify_jwt
-from geoglobe_api.tracing import TraceRecorder, TraceStore, estimate_cost
+from geoglobe_api.tracing import InMemoryTraceStore, TraceRecorder, estimate_cost
 
 SECRET = "test-secret"
 
@@ -176,7 +176,7 @@ def test_orchestrator_blocks_malformed_patch(monkeypatch):
 
 
 def test_trace_store_is_bounded_and_queryable():
-    store = TraceStore(capacity=2)
+    store = InMemoryTraceStore(capacity=2)
     ids = []
     for i in range(3):
         rec = TraceRecorder(f"q{i}")
@@ -203,3 +203,50 @@ def test_traces_endpoint_serves_traces():
     assert one.status_code == 200
     assert one.json()["tool_calls"][0]["name"] == "fly_to"
     assert client.get("/traces/doesnotexist").status_code == 404
+
+
+class _FakeRedis:
+    """Just enough of redis-py's list + pipeline API for RedisTraceStore."""
+
+    def __init__(self) -> None:
+        self.lists: dict[str, list[bytes]] = {}
+
+    def pipeline(self, transaction: bool = True) -> "_FakeRedis":
+        return self
+
+    def lpush(self, key: str, value: str) -> None:
+        self.lists.setdefault(key, []).insert(0, value.encode())
+
+    def ltrim(self, key: str, start: int, stop: int) -> None:
+        self.lists[key] = self.lists.get(key, [])[start : stop + 1]
+
+    def lrange(self, key: str, start: int, stop: int) -> list[bytes]:
+        items = self.lists.get(key, [])
+        return items[start:] if stop == -1 else items[start : stop + 1]
+
+    def execute(self) -> None:
+        pass
+
+
+def test_redis_trace_store_round_trips_and_bounds():
+    from geoglobe_api.tracing import RedisTraceStore
+
+    store = RedisTraceStore(_FakeRedis(), capacity=2)
+    ids = []
+    for i in range(3):
+        rec = TraceRecorder(f"q{i}")
+        ids.append(rec.trace.id)
+        store.add(rec.finish())
+    assert [t["query"] for t in store.list()] == ["q2", "q1"]
+    assert store.get(ids[0]) is None
+    assert store.get(ids[2])["duration_ms"] is not None
+
+
+def test_trace_by_id_endpoint():
+    from geoglobe_api.main import get_trace_store
+
+    client = TestClient(create_app(repository=InMemoryRepository()))
+    rec = TraceRecorder("lookup me")
+    get_trace_store().add(rec.finish())
+    assert client.get(f"/traces/{rec.trace.id}").json()["query"] == "lookup me"
+    assert client.get("/traces/nope").status_code == 404

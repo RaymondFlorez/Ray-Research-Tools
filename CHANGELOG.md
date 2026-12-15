@@ -16,6 +16,12 @@
 - **Postgres integration tests** (migrations, HNSW, ingest, search, bbox, replace) run in
   CI against the real db image.
 - The smoke test warns instead of failing on an empty RAG corpus.
+- **Fleet-wide agent traces.** With Redis configured, `/traces` is a shared, bounded
+  Redis list, so every API replica shows every trace. Before, each process showed only
+  its own. Verified with two replicas behind nginx.
+- `GET /traces/{id}` now has test coverage (found and 404 cases).
+- Redis integration tests (shared cache with TTL, shared bounded traces) run in CI.
+- Docs: scaling the API under Compose (nginx needs a restart to see new replicas).
 
 ## v0.1.0 — first release
 
