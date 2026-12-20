@@ -123,7 +123,12 @@ class ToolExecutor:
         if self._rag is None:
             return ToolOutcome(result="RAG is not available", is_error=True)
         bbox = tuple(args["bbox"]) if args.get("bbox") else None
-        hits = self._rag.search(args["query"], bbox=bbox, k=args.get("k", 4))
+        from ..rag import RagUnavailable
+
+        try:
+            hits = self._rag.search(args["query"], bbox=bbox, k=args.get("k", 4))
+        except RagUnavailable as exc:
+            return ToolOutcome(result=f"RAG is unavailable: {exc}", is_error=True)
         if not hits:
             return ToolOutcome(result="No relevant passages found.")
         lines = [

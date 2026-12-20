@@ -20,6 +20,7 @@ configMapGenerator:
       - GEOGLOBE_ENVIRONMENT=production
       - GEOGLOBE_AUTH_REQUIRED=true
       - GEOGLOBE_AGENT_LLM=anthropic
+      - GEOGLOBE_RAG_EMBEDDER=fastembed
       - GEOGLOBE_REDIS_URL=redis://geoglobe-redis:6379/0
       - GEOGLOBE_MAX_ROWS=5000
       - GEOGLOBE_QUERY_CACHE_TTL_S=300

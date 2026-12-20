@@ -48,7 +48,7 @@ def test_hnsw_index_replaced_ivfflat(engine):
                 text("SELECT indexname FROM pg_indexes WHERE tablename = 'rag_chunks'")
             ).scalars()
         )
-    assert "rag_chunks_embedding_hnsw" in names
+    assert "rag_chunks_embedding_hnsw" in names  # recreated by embedder switches too
     assert "rag_chunks_embedding_ivf" not in names
 
 
@@ -80,3 +80,58 @@ def test_pgvector_store_ingest_search_replace_and_bbox(engine):
     svc.ingest([{**first, "text": "short"}])
     assert svc.count() == len(docs)
     assert svc.search("short", k=1)[0].doc_id == first["id"]
+
+
+def test_switching_embedders_is_explicit(engine):
+    from geoglobe_api.rag import RagService
+    from geoglobe_api.rag.embed import HashingEmbedder
+    from geoglobe_api.rag.ingest import load_documents
+    from geoglobe_api.rag.postgis_rag import EmbedderMismatch, PgVectorStore
+    from geoglobe_api.rag.service import DATA
+
+    store = PgVectorStore(engine)
+    old, new = HashingEmbedder(256), HashingEmbedder(64)  # different name and dimension
+    assert store.ensure_embedder(old) == "ok"
+    svc = RagService(embedder=old, store=store)
+    svc.ingest(load_documents(DATA))
+    count = svc.count()
+
+    # A different model against a non-empty corpus is refused, not silently mixed.
+    with pytest.raises(EmbedderMismatch, match="--reindex"):
+        store.ensure_embedder(new)
+
+    # Reindex re-embeds the stored chunks in place: same corpus, new vectors and column.
+    assert store.ensure_embedder(new, reindex=True) == "reindexed"
+    assert store.embedder_state() == ("hashing-64", 64, count)
+    hits = RagService(embedder=new, store=store).search("Himalayan Collision Zone", k=1)
+    assert hits[0].doc_id == "himalaya-collision"
+
+    # An empty corpus adapts automatically (nothing to lose).
+    from sqlalchemy import text
+
+    with engine.begin() as conn:
+        conn.execute(text("TRUNCATE rag_chunks"))
+    assert store.ensure_embedder(old) == "adapted"
+    assert store.embedder_state() == ("hashing-256", 256, 0)
+
+
+def test_rag_reports_unavailable_on_mismatch(engine, monkeypatch):
+    from geoglobe_api.config import Settings
+    from geoglobe_api.rag import RagUnavailable, build_rag_service
+    from geoglobe_api.rag.embed import HashingEmbedder
+    from geoglobe_api.rag.ingest import load_documents
+    from geoglobe_api.rag.postgis_rag import PgVectorStore
+    from geoglobe_api.rag.service import DATA, RagService
+
+    store = PgVectorStore(engine)
+    store.ensure_embedder(HashingEmbedder(64), reindex=True)
+    RagService(embedder=HashingEmbedder(64), store=store).ingest(load_documents(DATA))
+
+    # Configured for the default 256-d hashing embedder, but the corpus is 64-d.
+    svc = build_rag_service(Settings(database_url=URL))
+    assert svc.unavailable_reason and "--reindex" in svc.unavailable_reason
+    with pytest.raises(RagUnavailable):
+        svc.search("anything")
+
+    # Clean up for other tests: back to the default embedder.
+    store.ensure_embedder(HashingEmbedder(256), reindex=True)

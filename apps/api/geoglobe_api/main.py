@@ -20,7 +20,7 @@ from .models import (
     SqlQueryRequest,
     SqlQueryResponse,
 )
-from .rag import RagService, build_rag_service
+from .rag import RagService, RagUnavailable, build_rag_service
 from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
 from .security import AuthContext, JwtError, authenticate_ws, require_auth
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
@@ -42,7 +42,7 @@ def get_cache() -> CacheBackend:
 def get_rag() -> RagService:
     global _rag_singleton
     if _rag_singleton is None:
-        _rag_singleton = build_rag_service(get_settings().database_url)
+        _rag_singleton = build_rag_service(get_settings())
     return _rag_singleton
 
 
@@ -171,7 +171,10 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
 
     @app.post("/rag/search", response_model=RagSearchResponse)
     def rag_search(req: RagSearchRequest, rag: RagService = Depends(get_rag)) -> RagSearchResponse:
-        hits = rag.search(req.query, bbox=req.bbox, k=req.k)
+        try:
+            hits = rag.search(req.query, bbox=req.bbox, k=req.k)
+        except RagUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return RagSearchResponse(
             hits=[
                 RagHitModel(

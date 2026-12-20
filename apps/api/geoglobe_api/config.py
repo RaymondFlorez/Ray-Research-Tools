@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     redis_url: str | None = None
     query_cache_ttl_s: int = 300
 
+    # RAG embeddings. "hashing" is dependency-free keyword matching (dev/tests);
+    # "fastembed" runs a local semantic model (needs the `semantic` extra; the production
+    # image bakes the model into rag_model_cache_dir).
+    rag_embedder: Literal["hashing", "fastembed"] = "hashing"
+    rag_embedding_model: str = "BAAI/bge-small-en-v1.5"
+    rag_model_cache_dir: str | None = None
+
     # Migrations (Step 12). Unset → /app/migrations in the image, infra/db/init in a checkout.
     migrations_dir: str | None = None
 
@@ -63,6 +70,7 @@ class Settings(BaseSettings):
         "jwt_audience",
         "redis_url",
         "migrations_dir",
+        "rag_model_cache_dir",
         mode="before",
     )
     @classmethod

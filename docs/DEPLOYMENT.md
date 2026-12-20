@@ -165,6 +165,9 @@ With `GEOGLOBE_ENVIRONMENT=production`, the API **refuses to start** if:
 | `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                | Agent loop cap                                                  |
 | `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`     | Query guardrails                                                |
 | `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`               | Recent agent traces kept (`/traces`); shared via Redis when set |
+| `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`           | `fastembed` = local semantic model; `.env.example`/k8s set it   |
+| `GEOGLOBE_RAG_EMBEDDING_MODEL`                        | bge-small-en-v1.5   | fastembed model; the image bakes the same one in                |
+| `GEOGLOBE_RAG_MODEL_CACHE_DIR`                        | unset               | `/app/models` in the image (read-only, baked at build time)     |
 | `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports | JSON list; only needed for cross-origin frontends               |
 | `GEOGLOBE_MIGRATIONS_DIR`                             | auto                | `/app/migrations` in the image, `infra/db/init` in a checkout   |
 | `WEB_CONCURRENCY`                                     | `1`                 | Uvicorn workers per container (scale replicas instead)          |
@@ -220,16 +223,39 @@ the same `kubectl exec`.
 
 Without a database (dev), RAG uses an in-memory index of the bundled documents.
 
-## 6. Operations notes and known limits (v0.1)
+### Embeddings
+
+Production uses a real semantic model, BAAI/bge-small-en-v1.5 (384 dimensions), run
+locally on ONNX by `fastembed`. You don't need an API key and there's no per-query
+cost. The API image downloads the model **at build time** into `/app/models` and runs
+with `HF_HUB_OFFLINE=1`, so nothing is downloaded at runtime and the read-only root
+filesystem is fine. Questions match by meaning, not shared words: "where do the
+continents pull apart under the ocean" finds the Mid-Atlantic Ridge.
+
+- Build arguments: `RAG_EMBEDDING_MODEL` picks another fastembed model.
+  `BAKE_EMBEDDING_MODEL=false` gives a smaller image; then set
+  `GEOGLOBE_RAG_EMBEDDER=hashing` (keyword matching, the dev and test default).
+- The database records which embedder built the corpus (`rag_meta`). An empty corpus
+  adapts to the configured embedder automatically, including the column dimension.
+- **Switching embedders on an existing corpus is explicit.** Until you re-embed, the
+  API keeps serving maps and queries but answers RAG with 503 (the agent sees a tool
+  error that names the fix). Re-embed in place, from text already stored:
+
+  ```bash
+  docker compose -f docker-compose.prod.yml exec api python -m geoglobe_api.rag.ingest --reindex
+  ```
+
+  It takes a lock and swaps the column type, rows and HNSW index in one transaction.
+  Restart the API afterwards so every replica re-checks the corpus.
+
+## 6. Operations notes and known limits
 
 - **Database migrations:** see [runbooks/database-migrations.md](runbooks/database-migrations.md).
 - **Backups:** the compose volume `geoglobe_db-data` and the StatefulSet PVC hold all
   durable state, including the RAG corpus. Use `pg_dump` or your provider's snapshots.
   Redis is a cache only and needs no backup.
-- **Embeddings** come from a dependency-free hashing embedder (256 dimensions). It works
-  for keyword-like matching but not true semantic similarity. Swapping in a model
-  embedder means changing the `Embedder`, the column dimension (new migration) and
-  re-ingesting.
+- **Embeddings** are local and English-tuned (bge-small). For other languages, build
+  with a multilingual fastembed model and run `--reindex`.
 - **Traces** (`/traces`) go to a Redis list shared by all replicas whenever
   `GEOGLOBE_REDIS_URL` is set (Compose and the k8s base both set it). The list keeps
   the last `GEOGLOBE_TRACE_BUFFER_SIZE` traces and is lost if Redis restarts. For

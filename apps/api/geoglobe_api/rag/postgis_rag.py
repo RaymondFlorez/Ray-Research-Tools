@@ -9,9 +9,21 @@ L2-normalized, so cosine distance ranks the same as inner product.
 
 from __future__ import annotations
 
+import re
+from typing import TYPE_CHECKING
+
 from sqlalchemy import Engine, text
 
 from .store import BBox, Chunk, RagHit
+
+if TYPE_CHECKING:
+    from .embed import Embedder
+
+_LOCK_KEY = 0x6E06_10BF  # advisory lock serializing embedder changes across replicas
+
+
+class EmbedderMismatch(RuntimeError):
+    """The stored corpus was embedded by a different model than the configured one."""
 
 
 def _vec_literal(vec: list[float]) -> str:
@@ -21,6 +33,101 @@ def _vec_literal(vec: list[float]) -> str:
 class PgVectorStore:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
+
+    # ---- embedder bookkeeping ------------------------------------------------------
+
+    def embedder_state(self) -> tuple[str | None, int | None, int]:
+        """(embedder that built the corpus, embedding column dimension, chunk count)."""
+        with self._engine.connect() as conn:
+            return self._state(conn)
+
+    @staticmethod
+    def _state(conn) -> tuple[str | None, int | None, int]:
+        name = conn.execute(text("SELECT value FROM rag_meta WHERE key = 'embedder'")).scalar()
+        col = conn.execute(
+            text(
+                "SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
+                "WHERE attrelid = 'rag_chunks'::regclass AND attname = 'embedding'"
+            )
+        ).scalar()
+        m = re.fullmatch(r"vector\((\d+)\)", col or "")
+        rows = int(conn.execute(text("SELECT count(*) FROM rag_chunks")).scalar() or 0)
+        return name, int(m.group(1)) if m else None, rows
+
+    def ensure_embedder(self, embedder: "Embedder", reindex: bool = False) -> str:
+        """Make the store match `embedder`. Returns what happened:
+
+        - "ok": it already matches.
+        - "adapted": the corpus was empty, so the column was resized for the new model.
+        - "reindexed": `reindex=True` re-embedded every stored chunk with the new model.
+
+        Raises EmbedderMismatch when the corpus is non-empty, built by another model,
+        and `reindex` is False, rather than letting searches compare vectors from two
+        different models (or fail on a dimension mismatch).
+        """
+        name, dim, rows = self.embedder_state()
+        if name == embedder.name and dim == embedder.dim:
+            return "ok"
+        if rows and not reindex:
+            raise EmbedderMismatch(
+                f"RAG corpus was embedded with {name} ({dim}-d) but the configured embedder "
+                f"is {embedder.name} ({embedder.dim}-d). Run "
+                "`python -m geoglobe_api.rag.ingest --reindex` to re-embed it."
+            )
+
+        saved: list[dict] = []
+        vectors: list[list[float]] = []
+        if rows:
+            with self._engine.connect() as conn:
+                saved = [
+                    dict(r._mapping)
+                    for r in conn.execute(
+                        text(
+                            "SELECT id, doc_id, title, content, ST_X(geom) AS lng, "
+                            "ST_Y(geom) AS lat FROM rag_chunks ORDER BY id"
+                        )
+                    )
+                ]
+            vectors = embedder.embed_documents([r["content"] for r in saved])
+
+        with self._engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _LOCK_KEY})
+            # Another replica may have switched it while we waited.
+            name_now, dim_now, rows_now = self._state(conn)
+            if name_now == embedder.name and dim_now == embedder.dim:
+                return "ok"
+            if rows_now != len(saved):
+                raise EmbedderMismatch("RAG corpus changed during the switch; run it again")
+            conn.execute(text("TRUNCATE rag_chunks"))
+            conn.execute(text("DROP INDEX IF EXISTS rag_chunks_embedding_hnsw"))
+            conn.execute(
+                text(f"ALTER TABLE rag_chunks ALTER COLUMN embedding TYPE vector({int(embedder.dim)})")
+            )
+            for r, vec in zip(saved, vectors):
+                conn.execute(
+                    text(
+                        "INSERT INTO rag_chunks (id, doc_id, title, content, geom, embedding) "
+                        "VALUES (:id, :doc_id, :title, :content, "
+                        "ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), CAST(:emb AS vector))"
+                    ),
+                    {**r, "emb": _vec_literal(vec)},
+                )
+            conn.execute(
+                text(
+                    "CREATE INDEX rag_chunks_embedding_hnsw "
+                    "ON rag_chunks USING hnsw (embedding vector_cosine_ops)"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO rag_meta (key, value) VALUES ('embedder', :n) "
+                    "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+                ),
+                {"n": embedder.name},
+            )
+        return "reindexed" if saved else "adapted"
+
+    # ---- chunks --------------------------------------------------------------------
 
     def count(self) -> int:
         with self._engine.connect() as conn:

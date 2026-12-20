@@ -115,3 +115,22 @@ def test_document_files_are_validated(tmp_path):
     dupes.write_text(f"[{doc}, {doc}]")
     with pytest.raises(ValueError, match="duplicate"):
         load_documents(dupes)
+
+
+def test_unavailable_rag_returns_503_and_a_tool_error():
+    from fastapi.testclient import TestClient
+
+    from geoglobe_api import main
+    from geoglobe_api.agent.executor import ToolExecutor
+    from geoglobe_api.main import create_app
+    from geoglobe_api.rag import RagService
+    from geoglobe_api.repository import InMemoryRepository
+
+    broken = RagService(unavailable_reason="corpus built by another model; run --reindex")
+    client = TestClient(create_app(repository=InMemoryRepository()))
+    client.app.dependency_overrides[main.get_rag] = lambda: broken
+    resp = client.post("/rag/search", json={"query": "anything"})
+    assert resp.status_code == 503 and "--reindex" in resp.json()["detail"]
+
+    outcome = ToolExecutor(InMemoryRepository(), rag=broken).execute("rag_search", {"query": "x"})
+    assert outcome.is_error and "unavailable" in outcome.result

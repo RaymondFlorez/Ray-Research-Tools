@@ -14,7 +14,21 @@ WORKDIR /app
 # Dependencies first (cached across code-only changes), then the package itself.
 COPY apps/api/pyproject.toml ./
 COPY apps/api/geoglobe_api ./geoglobe_api
-RUN pip install ".[agent,cache]"
+RUN pip install ".[agent,cache,semantic]"
+
+# Bake the semantic embedding model into the image, so production never downloads
+# anything at runtime (and works with no outbound network). Pass
+# --build-arg BAKE_EMBEDDING_MODEL=false for a smaller image that only uses the
+# hashing embedder.
+ARG RAG_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+ARG BAKE_EMBEDDING_MODEL=true
+ENV GEOGLOBE_RAG_EMBEDDING_MODEL=${RAG_EMBEDDING_MODEL} \
+    GEOGLOBE_RAG_MODEL_CACHE_DIR=/app/models
+RUN if [ "$BAKE_EMBEDDING_MODEL" = "true" ]; then \
+      python -c "from fastembed import TextEmbedding as T; T('${RAG_EMBEDDING_MODEL}', cache_dir='/app/models')"; \
+    fi
+# Load models from the baked cache only; never reach out to the model hub at runtime.
+ENV HF_HUB_OFFLINE=1
 
 # Forward-only migrations applied by `python -m geoglobe_api.migrate`.
 COPY infra/db/init ./migrations

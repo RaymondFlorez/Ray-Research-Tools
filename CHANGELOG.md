@@ -22,6 +22,15 @@
 - `GET /traces/{id}` now has test coverage (found and 404 cases).
 - Redis integration tests (shared cache with TTL, shared bounded traces) run in CI.
 - Docs: scaling the API under Compose (nginx needs a restart to see new replicas).
+- **Semantic RAG.** Production embeds with a local model (BAAI/bge-small-en-v1.5 via
+  fastembed, 384-d), baked into the API image at build time. No API key, no runtime
+  downloads. On paraphrased questions that share no keywords with their answer, the
+  right document ranks first for all 5 test questions (asserted in CI; the old hashing
+  embedder is checked to do worse). Hashing stays the default for dev and tests.
+- The corpus records its embedder (migration 004, `rag_meta`). A mismatch makes RAG
+  answer 503 with the fix, never wrong results; `python -m geoglobe_api.rag.ingest
+--reindex` re-embeds in place in one transaction.
+- The API container in Compose now runs with a read-only root filesystem, as on k8s.
 
 ## v0.1.0 — first release
 
