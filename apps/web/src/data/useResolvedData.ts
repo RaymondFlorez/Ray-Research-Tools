@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Layer } from '@geoglobe/scene-schema';
 import type { BBox } from '@geoglobe/layer-adapters';
 import { fetchGeoQuery } from './api';
+import { useAuthStore } from './auth';
 
 export type LoadStatus = 'loading' | 'ready' | 'empty' | 'error';
 
@@ -19,6 +20,8 @@ export interface ResolvedData {
  */
 export function useResolvedData(layers: Layer[], bbox: BBox | null = null): ResolvedData {
   const [resolved, setResolved] = useState<ResolvedData>({ data: {}, status: {} });
+  // Signing in or out changes what the API will return (401 → data), so refetch then.
+  const authStatus = useAuthStore((s) => s.status);
 
   // Refetch only when the set of geo-query layers (id + serialized source) or the snapped
   // viewport bbox changes — never on opacity/camera-only patches.
@@ -26,7 +29,7 @@ export function useResolvedData(layers: Layer[], bbox: BBox | null = null): Reso
     layers
       .filter((l) => l.source.kind === 'geo-query')
       .map((l) => `${l.id}:${JSON.stringify(l.source)}`)
-      .join('|') + `@${bbox ? bbox.join(',') : 'world'}`;
+      .join('|') + `@${bbox ? bbox.join(',') : 'world'}#${authStatus}`;
 
   useEffect(() => {
     const geoLayers = layers.filter((l) => l.source.kind === 'geo-query');
@@ -71,7 +74,7 @@ export function useResolvedData(layers: Layer[], bbox: BBox | null = null): Reso
       cancelled = true;
       controller.abort();
     };
-    // Intentionally keyed on `key` (the serialized geo-query layer set + bbox), not
+    // Intentionally keyed on `key` (the serialized geo-query layer set + bbox + auth), not
     // `layers`: unrelated patches (opacity, viewport) must not trigger a refetch.
   }, [key]);
 

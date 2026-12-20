@@ -22,7 +22,7 @@ from .models import (
 )
 from .rag import RagService, RagUnavailable, build_rag_service
 from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
-from .security import AuthContext, JwtError, authenticate_ws, require_auth
+from .security import AuthContext, AuthUnavailable, JwtError, authenticate_ws, require_auth
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
 from .tiles import InvalidTile, validate_tile
 from .tracing import TraceRecorder, TraceStore, build_trace_store
@@ -112,6 +112,21 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             response.status_code = 503
             return {"status": "unavailable", "detail": type(exc).__name__}
         return {"status": "ready"}
+
+    @app.get("/auth/config")
+    def auth_config(cfg: Settings = Depends(get_settings)) -> dict:
+        """Public sign-in settings for the web app, read at runtime so one web image
+        works with any identity provider. Contains no secrets."""
+        oidc = None
+        if cfg.oidc_issuer and cfg.oidc_client_id:
+            oidc = {
+                "issuer": cfg.oidc_issuer,
+                "client_id": cfg.oidc_client_id,
+                "audience": cfg.oidc_audience,
+                "scopes": cfg.oidc_scopes,
+                "token": cfg.oidc_token,
+            }
+        return {"auth_required": cfg.auth_required, "oidc": oidc}
 
     @app.get("/layers/catalog", response_model=Catalog)
     def catalog(repo: DataRepository = Depends(get_repository)) -> Catalog:
@@ -207,12 +222,20 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
     async def agent_ws(ws: WebSocket) -> None:
         """Stream the agent loop: receive {query}, emit text/tool_use/patch/usage/done."""
         settings = get_settings()
+        # Accept first: the token arrives in the first message (see authenticate_ws), and
+        # an accepted socket can tell the client *why* it is being closed.
+        await ws.accept()
         try:
             auth = await authenticate_ws(ws, settings)
         except JwtError as exc:
-            await ws.close(code=1008, reason=str(exc))
+            status = 503 if isinstance(exc, AuthUnavailable) else 401
+            await ws.send_json(
+                {"type": "error", "data": {"message": f"unauthorized: {exc}", "status": status}}
+            )
+            await ws.close(code=1008 if status == 401 else 1011)
             return
-        await ws.accept()
+        if settings.auth_required:
+            await ws.send_json({"type": "ready", "data": {"subject": auth.subject}})
         repo = get_repository()
         try:
             llm = build_llm(settings)

@@ -509,6 +509,7 @@ body,
 /* Header actions */
 .overlay-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin-top: 0.55rem;
   pointer-events: auto;
@@ -523,6 +524,23 @@ body,
   font-size: 0.72rem;
   cursor: pointer;
   text-shadow: none;
+}
+
+.overlay-actions button.primary {
+  background: var(--button);
+  border-color: var(--button);
+  color: #fff;
+}
+
+.auth-note {
+  align-self: center;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-shadow: none;
+}
+
+.auth-note.error {
+  color: var(--error-text);
 }
 
 .overlay-actions kbd {

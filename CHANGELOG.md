@@ -31,6 +31,21 @@
   answer 503 with the fix, never wrong results; `python -m geoglobe_api.rag.ingest
 --reindex` re-embeds in place in one transaction.
 - The API container in Compose now runs with a read-only root filesystem, as on k8s.
+- **OIDC sign-in.** Works with any standards-compliant provider (Keycloak, Auth0, Okta,
+  Entra ID, Google, ...). The web app runs Authorization Code + PKCE as a public client
+  and reads its settings from the new public `/auth/config`, so one image fits any
+  provider. The API verifies tokens against the provider's JWKS: asymmetric algorithms
+  only, issuer/audience/expiry checked, keys refetched on rotation with a rate limit.
+  Users get `GEOGLOBE_OIDC_DEFAULT_SCOPES`, and more through scope/role/group claims.
+  An unreachable provider gives 503, not 401. Operator links keep working alongside.
+- **Tokens no longer appear in access logs.** The agent WebSocket takes the token in its
+  first message instead of the URL (`?token=` is still accepted from older clients).
+  Auth failures on the socket now return an error event that explains them.
+- Fix (web): a 401 from a request sent before sign-in finished could drop the new
+  token. Layers now refetch after signing in or out.
+- Tests: the API suite drives the full code + PKCE flow against a bundled test provider
+  (`tests/fake_idp.py`, also usable for local demos); browser E2E covers redirect,
+  state check, PKCE, token exchange, storage and sign-out.
 
 ## v0.1.0 — first release
 

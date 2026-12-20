@@ -59,10 +59,10 @@ async def agent_query(base: str, token: str | None, require_llm: bool) -> dict[s
     import websockets  # shipped with uvicorn[standard]
 
     ws_url = base.replace("https://", "wss://").replace("http://", "ws://") + "/ws/agent"
-    if token:
-        ws_url += f"?token={token}"
     counts: dict[str, int] = {}
     async with websockets.connect(ws_url, open_timeout=10) as ws:
+        if token:  # first message, never the URL (keeps tokens out of access logs)
+            await ws.send(json.dumps({"type": "auth", "token": token}))
         await ws.send(json.dumps({"query": QUERY}))
         while True:
             event = json.loads(await asyncio.wait_for(ws.recv(), timeout=120))

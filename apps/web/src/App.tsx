@@ -5,6 +5,7 @@ import { Inspector } from './ui/Inspector';
 import { Timeline } from './ui/Timeline';
 import { ChatPanel } from './ui/ChatPanel';
 import { CommandPalette } from './ui/CommandPalette';
+import { AuthButton } from './ui/AuthButton';
 import { useSceneStore } from './store/sceneStore';
 import { useUiStore } from './store/uiStore';
 
@@ -59,6 +60,7 @@ export function App() {
           >
             {theme === 'dark' ? '☀ Light' : '☾ Dark'}
           </button>
+          <AuthButton />
         </div>
       </header>
 

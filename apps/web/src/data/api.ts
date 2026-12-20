@@ -1,11 +1,8 @@
 import type { Layer } from '@geoglobe/scene-schema';
-import { authHeaders } from './auth';
+import { authHeaders, handleUnauthorized } from './auth';
+import { API_URL } from './config';
 
-/**
- * Base URL of the Data Service. Overridable at build time via VITE_API_URL; production
- * images build with `/api` so the web server proxies same-origin (no CORS).
- */
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+export { API_URL };
 
 interface GeoQueryBody {
   dataset: string;
@@ -44,12 +41,14 @@ export async function fetchGeoQuery(
     // moves reuse the same request (and hit the server-side cache).
     ...(bbox ? { bbox } : {}),
   };
+  const headers = authHeaders();
   const res = await fetch(`${API_URL}/query/geo`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...authHeaders() },
+    headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
     signal,
   });
+  if (res.status === 401) handleUnauthorized(headers.authorization?.slice(7) ?? null);
   if (!res.ok) throw new Error(`geo query failed: ${res.status}`);
   const data = (await res.json()) as GeoQueryResponse;
   return data.features;

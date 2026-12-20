@@ -41,8 +41,51 @@ balancer in front of it for anything public.
 
 ### Signing in
 
-Auth is **on** by default (`GEOGLOBE_AUTH_REQUIRED=true`). v0.1 has no login screen.
-An operator issues a signed, expiring token and shares the link the command prints:
+Auth is **on** by default (`GEOGLOBE_AUTH_REQUIRED=true`). There are two ways in, and
+both can be enabled at once.
+
+**Your identity provider (OIDC)**: the normal way for people. Any standards-compliant
+provider works: Keycloak, Auth0, Okta, Microsoft Entra ID, Google, Authentik, Zitadel.
+
+1. Register a **single-page application / public client** (no client secret) with the
+   Authorization Code flow and PKCE. Set the redirect URI and post-logout redirect URI
+   to the app's URL, e.g. `https://globe.example.com/`. Allow that origin for CORS if
+   your provider asks (the browser calls the token endpoint).
+2. Set:
+
+   ```bash
+   GEOGLOBE_OIDC_ISSUER=https://idp.example.com/realms/main   # discovery lives under it
+   GEOGLOBE_OIDC_CLIENT_ID=geoglobe-web
+   GEOGLOBE_OIDC_AUDIENCE=geoglobe-web    # the `aud` of the token the browser sends
+   ```
+
+3. Restart the API. The web app reads these from `/api/auth/config` at runtime and shows
+   a **Sign in** button, so the web image needs no rebuild.
+
+| Provider | `GEOGLOBE_OIDC_AUDIENCE`                         | Notes                                                                       |
+| -------- | ------------------------------------------------ | --------------------------------------------------------------------------- |
+| Keycloak | client id (add an audience mapper) or `account`  | Realm roles appear in `realm_access.roles`                                  |
+| Auth0    | your API identifier, e.g. `https://geoglobe/api` | The app passes it as `audience` so Auth0 issues a JWT access token          |
+| Entra ID | `api://<app-id>`                                 | Expose an API scope and add it to `GEOGLOBE_OIDC_SCOPES`                    |
+| Okta     | `api://default` (default authorization server)   |                                                                             |
+| Google   | client id                                        | Access tokens are opaque: set `GEOGLOBE_OIDC_TOKEN=id` (sends the ID token) |
+
+The API verifies each token's signature against the provider's published keys (JWKS,
+cached, refetched on key rotation), plus issuer, audience and expiry. Only asymmetric
+algorithms are accepted. Every signed-in user gets `GEOGLOBE_OIDC_DEFAULT_SCOPES`
+(`scene data rag`). To grant more per user, give them a scope, role or group named
+`action` / `mcp`, or the safer namespaced `geoglobe:action` / `geoglobe:mcp`. The API
+reads `scope`, `scp`, `roles`, `groups` and Keycloak's `realm_access.roles`. If the
+provider is unreachable, requests get 503, not 401, so users aren't bounced to sign-in.
+
+Tokens are kept in the tab's `sessionStorage`. There are no refresh tokens in the
+browser: when the access token expires, the user clicks Sign in again, which is
+usually instant because the provider session is still live. Sign out also ends the
+provider session where the provider supports RP-initiated logout.
+
+**Operator links**: for service accounts, demos and break-glass access. Needs
+`GEOGLOBE_JWT_SECRET`. The operator issues a signed, expiring token and shares the link
+the command prints:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec api \
@@ -54,6 +97,19 @@ Opening the link stores the token in the tab's `sessionStorage` and removes it f
 address bar. The token travels in the URL fragment, so it never reaches servers or logs.
 The scopes are `scene`, `data`, `rag`, `action` (web fetch/geocode) and `mcp`. Leave out
 `action` and `mcp` unless the user needs them.
+
+The agent WebSocket receives the token in its first message, never in the URL, so
+tokens stay out of nginx and API access logs.
+
+Try the whole OIDC flow locally with the bundled test provider (it signs everyone in;
+never expose it):
+
+```bash
+cd apps/api && python tests/fake_idp.py --port 9400 &
+GEOGLOBE_AUTH_REQUIRED=true GEOGLOBE_OIDC_ISSUER=http://127.0.0.1:9400 \
+  GEOGLOBE_OIDC_AUDIENCE=geoglobe-api GEOGLOBE_OIDC_CLIENT_ID=geoglobe-web \
+  GEOGLOBE_AGENT_LLM=demo uvicorn geoglobe_api.main:app --port 8000
+```
 
 Turning auth off exposes the query endpoints and the agent to anyone who can reach the
 port, and the agent spends your Anthropic credits. Only do it on a private network.
@@ -147,31 +203,38 @@ one. A blank value counts as unset.
 With `GEOGLOBE_ENVIRONMENT=production`, the API **refuses to start** if:
 
 - `GEOGLOBE_DATABASE_URL` is missing, or
-- `GEOGLOBE_JWT_SECRET` is set but shorter than 32 characters.
+- `GEOGLOBE_JWT_SECRET` is set but shorter than 32 characters, or
+- `GEOGLOBE_OIDC_ISSUER` is not an `https://` URL.
 
-`GEOGLOBE_AUTH_REQUIRED=true` without a secret also fails, in any environment.
+`GEOGLOBE_AUTH_REQUIRED=true` with neither a JWT secret nor an OIDC issuer also fails, in
+any environment, as does an OIDC issuer without an audience.
 
-| Variable                                              | Default             | Notes                                                           |
-| ----------------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| `GEOGLOBE_ENVIRONMENT`                                | `development`       | `production` enables the startup checks above                   |
-| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)   | `postgresql+psycopg://user:pass@host:5432/db`                   |
-| `GEOGLOBE_REDIS_URL`                                  | unset (per-process) | Shared cache across replicas                                    |
-| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`               | `/query/geo` result TTL                                         |
-| `GEOGLOBE_AUTH_REQUIRED`                              | `false`             | `.env.example` and k8s set `true`                               |
-| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset               | HS256 signing secret / expected `aud`                           |
-| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`         | `demo` = deterministic, key-free (tests/demos)                  |
-| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset               | Falls back to the SDK's own env lookup                          |
-| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet       | Model routing for the agent                                     |
-| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                | Agent loop cap                                                  |
-| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`     | Query guardrails                                                |
-| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`               | Recent agent traces kept (`/traces`); shared via Redis when set |
-| `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`           | `fastembed` = local semantic model; `.env.example`/k8s set it   |
-| `GEOGLOBE_RAG_EMBEDDING_MODEL`                        | bge-small-en-v1.5   | fastembed model; the image bakes the same one in                |
-| `GEOGLOBE_RAG_MODEL_CACHE_DIR`                        | unset               | `/app/models` in the image (read-only, baked at build time)     |
-| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports | JSON list; only needed for cross-origin frontends               |
-| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                | `/app/migrations` in the image, `infra/db/init` in a checkout   |
-| `WEB_CONCURRENCY`                                     | `1`                 | Uvicorn workers per container (scale replicas instead)          |
-| `API_UPSTREAM` (web image)                            | `http://api:8000`   | Where nginx proxies `/api`                                      |
+| Variable                                              | Default                | Notes                                                           |
+| ----------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
+| `GEOGLOBE_ENVIRONMENT`                                | `development`          | `production` enables the startup checks above                   |
+| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)      | `postgresql+psycopg://user:pass@host:5432/db`                   |
+| `GEOGLOBE_REDIS_URL`                                  | unset (per-process)    | Shared cache across replicas                                    |
+| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`                  | `/query/geo` result TTL                                         |
+| `GEOGLOBE_AUTH_REQUIRED`                              | `false`                | `.env.example` and k8s set `true`                               |
+| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset                  | Operator tokens: HS256 secret / expected `aud`                  |
+| `GEOGLOBE_OIDC_ISSUER`                                | unset                  | Identity provider; needs `..._AUDIENCE`; https in production    |
+| `GEOGLOBE_OIDC_AUDIENCE` / `..._CLIENT_ID`            | unset                  | Expected `aud` / public client id for the web app's sign-in     |
+| `GEOGLOBE_OIDC_TOKEN`                                 | `access`               | `id` for providers with opaque access tokens (Google)           |
+| `GEOGLOBE_OIDC_SCOPES`                                | `openid profile email` | Requested at sign-in                                            |
+| `GEOGLOBE_OIDC_DEFAULT_SCOPES`                        | `scene data rag`       | App scopes for every signed-in user                             |
+| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`            | `demo` = deterministic, key-free (tests/demos)                  |
+| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset                  | Falls back to the SDK's own env lookup                          |
+| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet          | Model routing for the agent                                     |
+| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                   | Agent loop cap                                                  |
+| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                |
+| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set |
+| `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it   |
+| `GEOGLOBE_RAG_EMBEDDING_MODEL`                        | bge-small-en-v1.5      | fastembed model; the image bakes the same one in                |
+| `GEOGLOBE_RAG_MODEL_CACHE_DIR`                        | unset                  | `/app/models` in the image (read-only, baked at build time)     |
+| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports    | JSON list; only needed for cross-origin frontends               |
+| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                   | `/app/migrations` in the image, `infra/db/init` in a checkout   |
+| `WEB_CONCURRENCY`                                     | `1`                    | Uvicorn workers per container (scale replicas instead)          |
+| `API_UPSTREAM` (web image)                            | `http://api:8000`      | Where nginx proxies `/api`                                      |
 
 ---
 
@@ -261,4 +324,5 @@ continents pull apart under the ocean" finds the Mid-Atlantic Ridge.
   the last `GEOGLOBE_TRACE_BUFFER_SIZE` traces and is lost if Redis restarts. For
   long-term history, ship traces to a log or trace backend. Without Redis, each process
   keeps its own ring.
-- **Sign-in** is operator-issued tokens. Use an OIDC-aware proxy for real user management.
+- **Sign-in** has no refresh tokens in the browser (by design: nothing long-lived in
+  JavaScript). Sessions last as long as the provider's access-token lifetime.
