@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .agent.gateway import build_gateway
 from .agent.llm import LLMClient
+from .agent.mcp import MCPConnection
 from .agent.orchestrator import AgentEvent, Orchestrator
 from .cache import CacheBackend, build_cache, cache_key
 from .config import VERSION, Settings, get_settings
@@ -58,6 +59,21 @@ def get_trace_store() -> TraceStore:
 
 
 _repo_singleton: DataRepository | None = None
+_mcp_connections: list[MCPConnection] | None = None
+
+
+def get_mcp_connections() -> list[MCPConnection]:
+    """One connection object per configured MCP server, shared across sessions so the
+    tool-list cache is too."""
+    global _mcp_connections
+    if _mcp_connections is None:
+        from .agent.mcp import HttpMCPConnection
+
+        _mcp_connections = [
+            HttpMCPConnection(name=s.name, url=s.url, headers=s.headers, timeout_s=s.timeout_s)
+            for s in get_settings().mcp_servers
+        ]
+    return _mcp_connections
 
 
 def build_repository(settings: Settings) -> DataRepository:
@@ -252,10 +268,18 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             await ws.close()
             return
 
-        # The gateway enforces this session's scopes on every tool call.
+        # The gateway enforces this session's scopes on every tool call. Building it lists
+        # the MCP servers' tools (network calls), so it runs off the event loop.
+        gateway = await asyncio.to_thread(
+            build_gateway,
+            repo,
+            rag=get_rag(),
+            mcp_connections=get_mcp_connections(),
+            granted_scopes=auth.scopes,
+        )
         orchestrator = Orchestrator(
             llm=llm,
-            gateway=build_gateway(repo, rag=get_rag(), granted_scopes=auth.scopes),
+            gateway=gateway,
             planner_model=settings.agent_planner_model,
             fast_model=settings.agent_fast_model,
             max_turns=settings.agent_max_turns,

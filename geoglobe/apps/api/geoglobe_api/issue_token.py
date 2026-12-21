@@ -13,16 +13,16 @@ import argparse
 import time
 
 from .config import get_settings
-from .security import ALL_SCOPES, sign_jwt
+from .security import ALL_SCOPES, is_app_scope, sign_jwt
 
 
 def issue(sub: str, scopes: list[str], ttl_s: int) -> str:
     settings = get_settings()
     if not settings.jwt_secret:
         raise SystemExit("GEOGLOBE_JWT_SECRET is not set; nothing to sign with")
-    unknown = set(scopes) - ALL_SCOPES
+    unknown = {s for s in scopes if not is_app_scope(s)}
     if unknown:
-        raise SystemExit(f"unknown scopes: {sorted(unknown)} (valid: {sorted(ALL_SCOPES)})")
+        raise SystemExit(f"unknown scopes: {sorted(unknown)} (valid: {sorted(ALL_SCOPES)} or mcp:<server>)")
     now = int(time.time())
     claims: dict = {"sub": sub, "scope": " ".join(scopes), "iat": now, "exp": now + ttl_s}
     if settings.jwt_audience:

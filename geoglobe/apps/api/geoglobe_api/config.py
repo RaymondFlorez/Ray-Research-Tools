@@ -5,10 +5,21 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import __version__ as VERSION
+
+
+class McpServer(BaseModel):
+    """One external MCP server the agent may use (Streamable HTTP)."""
+
+    # Tools appear to the model as <name>__<tool>; `mcp:<name>` is the scope for them.
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    url: str = Field(pattern=r"^https?://")
+    # Sent with every request, e.g. {"Authorization": "Bearer ..."}.
+    headers: dict[str, str] = Field(default_factory=dict)
+    timeout_s: float = Field(default=30.0, gt=0, le=300)
 
 
 class Settings(BaseSettings):
@@ -45,6 +56,17 @@ class Settings(BaseSettings):
     agent_refusal_fallbacks: bool = True
     # "demo" swaps in a deterministic, key-free LLM (smoke tests, offline demos).
     agent_llm: Literal["anthropic", "demo"] = "anthropic"
+    # External MCP servers, as JSON: [{"name": "weather", "url": "https://.../mcp",
+    # "headers": {"Authorization": "Bearer ..."}}]. Needs the `agent` extra.
+    mcp_servers: list[McpServer] = Field(default_factory=list)
+
+    @field_validator("mcp_servers")
+    @classmethod
+    def _unique_mcp_names(cls, servers: list[McpServer]) -> list[McpServer]:
+        names = [s.name for s in servers]
+        if len(names) != len(set(names)):
+            raise ValueError("MCP server names must be unique")
+        return servers
 
     # Auth (Step 10). Off by default for dev; enable + set a secret in production.
     auth_required: bool = False

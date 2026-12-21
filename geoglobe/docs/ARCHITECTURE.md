@@ -199,13 +199,18 @@ and writes patches to it to change the view.
    globe. Sandboxed, allow-listed domains.
 5. **MCP tools** — the backend runs an **MCP client** that connects to external **MCP
    servers** (filesystem, GitHub, weather, satellite imagery, domain-specific geodata).
-   Their tools are surfaced into the same tool list with a namespace prefix.
+   Their tools are surfaced into the same tool list with a namespace prefix
+   (`<server>__<tool>`). Servers are configured with `GEOGLOBE_MCP_SERVERS` and reached
+   over Streamable HTTP; each call opens a short-lived session, and tool lists are
+   cached (5 min, failures retried after 30 s), so an unreachable server only loses
+   its own tools. Access is per server: the `mcp:<server>` scope, or `mcp` for all.
 
 ### 6.3 Tool gateway
 
 A single registry exposes every tool to the model with: JSON schema, auth scope,
 rate limit, and an output transformer (truncate, geo-normalize). MCP tools are
-discovered at startup and merged in. This keeps the agent code uniform regardless of
+discovered when an agent session opens and merged in. A session is only offered the
+tools its scopes allow. This keeps the agent code uniform regardless of
 whether a tool is internal, an action tool, or remote MCP.
 
 ### 6.4 Safety / guardrails

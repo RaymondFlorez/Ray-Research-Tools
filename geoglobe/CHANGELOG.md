@@ -22,6 +22,14 @@
   event loop, so every other request on that worker (health checks, map queries, other
   chats) waited for the whole run. It now runs in a worker thread, and stops at its next
   step when the client disconnects instead of spending tokens for nobody.
+- **MCP servers work.** `GEOGLOBE_MCP_SERVERS` lists external MCP servers (Streamable
+  HTTP, optional headers). Their tools reach the agent as `<server>__<tool>`; an
+  unreachable server only loses its own tools. Requires `mcp>=2.4` (`agent` extra).
+  Before, the production MCP client was a stub.
+- **Fix: MCP access with sign-in on.** MCP tools needed an `mcp:<server>` scope that no
+  token could carry, so signed-in users were always refused. Now `mcp` grants every
+  server and `mcp:<server>` (or `geoglobe:mcp:<server>`) grants one. Sessions are only
+  offered tools their scopes allow.
 - **Fix: the turn after a refusal fallback.** Fallback blocks were replayed with the
   Python field name `from_`, which the API rejects. After a mid-output fallback, the
   declined partial's thinking and tool calls are no longer replayed or run.

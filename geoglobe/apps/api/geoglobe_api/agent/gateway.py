@@ -17,7 +17,7 @@ from ..rag import RagService
 from ..repository import DataRepository
 from .action import ACTION_TOOLS, ActionConfig, ActionNotAllowed, geocode, web_fetch
 from .executor import ToolExecutor, ToolOutcome
-from .mcp import MCPConnection, namespaced
+from .mcp import MCPConnection, namespaced, valid_tool_name
 from .tools import DATA_TOOLS, RAG_TOOLS, SCENE_TOOLS
 
 MAX_RESULT_CHARS = 6000
@@ -52,7 +52,19 @@ class ToolGateway:
         self._tools[tool.name] = tool
 
     def definitions(self) -> list[dict[str, Any]]:
-        return [t.definition for t in self._tools.values()]
+        """Definitions of the tools this session may call. Tools it lacks the scope for
+        are not offered to the model at all (invoke still refuses them by name)."""
+        return [t.definition for t in self._tools.values() if not self._missing(t)]
+
+    def _missing(self, tool: RegisteredTool) -> set[str]:
+        if self._granted is None:
+            return set()
+        # The bare `mcp` scope covers every MCP server; `mcp:<server>` covers one.
+        return {
+            s
+            for s in tool.scopes
+            if s not in self._granted and not (s.startswith("mcp:") and "mcp" in self._granted)
+        }
 
     def category_of(self, name: str) -> Category:
         tool = self._tools.get(name)
@@ -63,8 +75,8 @@ class ToolGateway:
         if tool is None:
             return InvokeResult(ToolOutcome(result=f"Unknown tool '{name}'", is_error=True), "unknown")
 
-        if self._granted is not None and not tool.scopes.issubset(self._granted):
-            missing = tool.scopes - self._granted
+        missing = self._missing(tool)
+        if missing:
             return InvokeResult(
                 ToolOutcome(result=f"Not authorized (missing scope: {', '.join(missing)})", is_error=True),
                 tool.category,
@@ -140,6 +152,8 @@ def build_gateway(
     for conn in mcp_connections or []:
         for tool_def in conn.list_tools():
             full = namespaced(conn.name, tool_def["name"])
+            if not valid_tool_name(full) or full in gateway._tools:
+                continue  # not a name the Messages API accepts, or shadows another tool
             definition = {
                 "name": full,
                 "description": tool_def.get("description", f"{conn.name} tool"),
@@ -150,7 +164,7 @@ def build_gateway(
                     full,
                     definition,
                     "mcp",
-                    {"mcp", f"mcp:{conn.name}"},
+                    {f"mcp:{conn.name}"},
                     _mcp_handler(conn, tool_def["name"]),
                     rate_limit=30,
                 )
