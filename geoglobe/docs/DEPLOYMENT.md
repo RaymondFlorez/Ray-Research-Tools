@@ -9,7 +9,8 @@ GeoGlobe ships as three images:
 | `geoglobe/db`  | `infra/db/Dockerfile` | PostGIS 3.5 on Postgres 16 with pgvector 0.8                                                   |
 
 Plus Redis (stock `redis:7-alpine`) as a shared query cache. Build the web and api images
-from the **repository root**; the db image builds from `infra/db`.
+from the **project root** (`geoglobe/` in the repository); the db image builds from
+`infra/db`. All commands in this guide run from `geoglobe/`.
 
 ```
 browser ──► web (nginx :8080) ──/api──► api (:8000) ──► Postgres (PostGIS + pgvector)

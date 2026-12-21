@@ -29,6 +29,9 @@ async function mockProvider(page: Page, opts: { authRequired: boolean }) {
     bearer?: string;
   } = {};
 
+  // Nothing may reach the network for the fake provider (e.g. the favicon request a
+  // navigation makes); the specific routes below take precedence over this one.
+  await page.route(`${IDP}/**`, (route) => route.fulfill({ status: 404, body: '' }));
   await page.route(`${API}/auth/config`, (route) =>
     route.fulfill({
       json: {

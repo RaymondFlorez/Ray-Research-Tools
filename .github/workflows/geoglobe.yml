@@ -1,9 +1,16 @@
-name: CI
+name: GeoGlobe
 
+# GeoGlobe lives in geoglobe/; other tools in this repository have their own tooling.
 on:
   push:
-    branches: ['**']
+    branches: ["**"]
+    paths: ["geoglobe/**", ".github/workflows/geoglobe.yml"]
   pull_request:
+    paths: ["geoglobe/**", ".github/workflows/geoglobe.yml"]
+
+defaults:
+  run:
+    working-directory: geoglobe
 
 jobs:
   build:
@@ -13,12 +20,13 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10.33.0
+          package_json_file: geoglobe/package.json # pnpm version from packageManager
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: geoglobe/pnpm-lock.yaml
 
       - name: Install
         run: pnpm install --frozen-lockfile
@@ -48,10 +56,10 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
       - name: Install API (dev + cache + semantic extras)
-        working-directory: apps/api
+        working-directory: geoglobe/apps/api
         run: pip install -e ".[dev,cache,semantic]"
 
       - name: Start PostGIS + pgvector and Redis for integration tests
@@ -62,7 +70,7 @@ jobs:
           for i in $(seq 1 60); do docker exec pgtest pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
 
       - name: Test API (unit, semantic quality, Postgres/Redis integration)
-        working-directory: apps/api
+        working-directory: geoglobe/apps/api
         env:
           GEOGLOBE_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:55432/postgres
           GEOGLOBE_TEST_REDIS_URL: redis://localhost:56379/15
@@ -75,22 +83,23 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10.33.0
+          package_json_file: geoglobe/package.json # pnpm version from packageManager
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: geoglobe/pnpm-lock.yaml
 
       - name: Install
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright Chromium
-        working-directory: apps/web
+        working-directory: geoglobe/apps/web
         run: pnpm exec playwright install --with-deps chromium
 
       - name: E2E
-        working-directory: apps/web
+        working-directory: geoglobe/apps/web
         run: pnpm test:e2e
 
   # Build all three images and run the production compose stack end to end (demo LLM,
@@ -117,7 +126,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: "1.24"
           cache: false
 
       - name: Install kustomize + kubeconform

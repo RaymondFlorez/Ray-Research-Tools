@@ -31,6 +31,9 @@ implemented.
 
 ### Quick start (development)
 
+GeoGlobe lives in the `geoglobe/` directory of this repository, which holds other
+research tools too. Run everything below from there (`cd geoglobe`).
+
 ```bash
 pnpm install
 pnpm --filter @geoglobe/web dev                     # http://localhost:5173

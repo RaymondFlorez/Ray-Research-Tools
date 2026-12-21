@@ -1,6 +1,6 @@
-# GeoGlobe API (Data Service + agent). Build from the REPO ROOT so the SQL migrations in
-# infra/db/init ship inside the image:
-#   docker build -f apps/api/Dockerfile -t geoglobe/api .
+# GeoGlobe API (Data Service + agent). Build from the PROJECT ROOT (geoglobe/) so the SQL
+# migrations in infra/db/init ship inside the image:
+#   cd geoglobe && docker build -f apps/api/Dockerfile -t geoglobe/api .
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \

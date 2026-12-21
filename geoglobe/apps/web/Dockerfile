@@ -1,6 +1,6 @@
 # GeoGlobe web app: static build served by unprivileged nginx, which also reverse-proxies
 # /api (HTTP + the agent WebSocket) to the API so the browser stays same-origin.
-# Build from the REPO ROOT (the app depends on workspace packages):
+# Build from the PROJECT ROOT, geoglobe/ (the app depends on workspace packages):
 #   docker build -f apps/web/Dockerfile -t geoglobe/web .
 
 FROM node:22-alpine AS build
