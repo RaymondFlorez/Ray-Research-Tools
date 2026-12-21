@@ -41,9 +41,20 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
     // Text that follows a "· tool" line starts on its own line instead of running into it.
     let afterToolLine = false;
+    // Streamed text for the current turn is shown live on top of `settled`; the turn's
+    // complete `text` event then replaces it, so the transcript ends up exact.
+    let settled = '';
+    let streaming = '';
+    const prefix = () => settled + (afterToolLine ? '\n' : '');
     await runAgentQuery(query, (event) => {
-      if (event.type === 'text' && event.data.text) {
-        updateAssistant(assistant.text + (afterToolLine ? '\n' : '') + event.data.text);
+      if (event.type === 'text_delta' && event.data.text) {
+        if (!streaming) settled = assistant.text;
+        streaming += event.data.text;
+        updateAssistant(prefix() + streaming);
+      } else if (event.type === 'text' && event.data.text) {
+        if (!streaming) settled = assistant.text;
+        updateAssistant(prefix() + event.data.text);
+        streaming = '';
         afterToolLine = false;
       } else if (event.type === 'tool_use' && event.data.name) {
         updateAssistant(`${assistant.text}\n· ${event.data.name}`.trimStart());

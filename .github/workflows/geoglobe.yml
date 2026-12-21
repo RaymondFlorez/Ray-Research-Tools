@@ -58,9 +58,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install API (dev + cache + semantic extras)
+      - name: Install API (dev + cache + semantic + agent extras)
         working-directory: geoglobe/apps/api
-        run: pip install -e ".[dev,cache,semantic]"
+        run: pip install -e ".[dev,cache,semantic,agent]"
 
       - name: Start PostGIS + pgvector and Redis for integration tests
         run: |

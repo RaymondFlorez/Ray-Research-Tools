@@ -16,6 +16,7 @@ from geoglobe_api.agent.llm import (
     ScriptedLLMClient,
     ToolCall,
     Usage,
+    turn_from_response,
 )
 from geoglobe_api.agent.orchestrator import Orchestrator
 from geoglobe_api.repository import InMemoryRepository
@@ -23,7 +24,7 @@ from geoglobe_api.tracing import TraceRecorder, estimate_cost
 
 
 class _Block(SimpleNamespace):
-    def model_dump(self) -> dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return dict(vars(self))
 
 
@@ -53,6 +54,28 @@ class _FakeMessages:
 
     def create(self, **kwargs: Any) -> SimpleNamespace:
         self.calls.append(kwargs)
+        return self._response
+
+    def stream(self, **kwargs: Any) -> _FakeStream:
+        self.calls.append({**kwargs, "_streamed": True})
+        return _FakeStream(self._response)
+
+
+class _FakeStream:
+    """Mimics the SDK's MessageStreamManager / MessageStream pair."""
+
+    def __init__(self, response: SimpleNamespace) -> None:
+        self._response = response
+        texts = [b.text for b in response.content if b.type == "text"]
+        self.text_stream = iter(word for t in texts for word in t.split(" "))
+
+    def __enter__(self) -> _FakeStream:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def get_final_message(self) -> SimpleNamespace:
         return self._response
 
 
@@ -103,6 +126,119 @@ def test_fallbacks_can_be_turned_off():
     assert not sdk.beta.messages.calls
     (req,) = sdk.messages.calls
     assert "betas" not in req and "fallbacks" not in req
+
+
+def test_streaming_reports_text_deltas_and_returns_the_full_turn():
+    sdk = _fake_sdk(_response())
+    deltas: list[str] = []
+    turn = AnthropicLLMClient(client=sdk).create(
+        model="claude-opus-5-6",
+        system=SYSTEM,
+        messages=MESSAGES,
+        tools=TOOLS,
+        on_text=deltas.append,
+    )
+    (req,) = sdk.beta.messages.calls
+    assert req["_streamed"] and req["fallbacks"] == "default"
+    assert deltas == ["Flying", "there."]
+    assert turn.text == "Flying there." and turn.tool_calls[0].name == "fly_to"
+
+
+def test_mid_output_fallback_drops_the_declined_partials_thinking_and_tool_calls():
+    fallback = _Block(
+        type="fallback",
+        **{"from": {"model": "claude-opus-5-6"}},
+        to={"model": "claude-opus-4-8"},
+        trigger={"type": "refusal", "category": "cyber"},
+    )
+    response = _response(
+        content=[
+            _Block(type="thinking", thinking="", signature="declined"),
+            _Block(type="text", text="Partial "),
+            _Block(type="tool_use", id="bad", name="fly_to", input={"longitude": 0, "latitude": 0}),
+            fallback,
+            _Block(type="thinking", thinking="", signature="rescue"),
+            _Block(type="text", text="answer."),
+            _Block(type="tool_use", id="ok", name="fly_to", input={"longitude": 1, "latitude": 2}),
+        ],
+        model="claude-opus-4-8",
+    )
+    turn = AnthropicLLMClient(client=_fake_sdk(response)).create(
+        model="claude-opus-5-6", system=SYSTEM, messages=MESSAGES, tools=TOOLS, on_text=print
+    )
+    # Before the boundary only text is kept; the fallback block stays in place.
+    assert [b["type"] for b in turn.assistant_content] == [
+        "text",
+        "fallback",
+        "thinking",
+        "text",
+        "tool_use",
+    ]
+    assert turn.assistant_content[1]["from"] == {"model": "claude-opus-5-6"}
+    assert [c.id for c in turn.tool_calls] == ["ok"]
+    assert turn.text == "Partial answer."
+    assert turn.model == "claude-opus-4-8"
+
+
+def test_real_sdk_blocks_replay_with_api_field_names():
+    types = pytest.importorskip("anthropic.types.beta")
+    message = types.BetaMessage.model_validate(
+        {
+            "id": "msg_1",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-opus-4-8",
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "content": [
+                {
+                    "type": "fallback",
+                    "from": {"model": "claude-opus-5-6"},
+                    "to": {"model": "claude-opus-4-8"},
+                    "trigger": {"type": "refusal", "category": "cyber"},
+                },
+                {"type": "text", "text": "Done.", "citations": None},
+            ],
+            "usage": {"input_tokens": 10, "output_tokens": 2},
+        }
+    )
+    turn = turn_from_response(message)
+    assert turn.assistant_content[0]["from"] == {"model": "claude-opus-5-6"}
+    assert "from_" not in turn.assistant_content[0]
+    assert turn.text == "Done."
+
+
+def test_orchestrator_passes_the_delta_callback_and_honours_stop():
+    import threading
+
+    turns = [
+        AssistantTurn(
+            text="Looking.",
+            tool_calls=[ToolCall(id="t1", name="get_catalog", input={})],
+            assistant_content=[{"type": "text", "text": "Looking."}],
+            stop_reason="tool_use",
+        ),
+        AssistantTurn(text="Never reached.", tool_calls=[], assistant_content=[]),
+    ]
+    llm = ScriptedLLMClient(turns)
+    orch = Orchestrator(
+        llm=llm,
+        gateway=build_gateway(InMemoryRepository()),
+        planner_model="p",
+        fast_model="f",
+    )
+    stop = threading.Event()
+    deltas: list[str] = []
+
+    def on_delta(text: str) -> None:
+        deltas.append(text)
+        stop.set()  # e.g. the client disconnected while the first turn streamed
+
+    events = list(orch.run("q", on_text_delta=on_delta, stop=stop))
+    assert deltas == ["Looking."]
+    assert len(llm.calls) == 1  # no second model call
+    assert not [e for e in events if e.type == "tool_use"]  # no tool ran
+    assert events[-1].type == "done"
 
 
 def _run(turns: list[AssistantTurn]) -> tuple[list, list[str], TraceRecorder]:

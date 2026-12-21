@@ -8,13 +8,14 @@ WebSocket endpoint forwards to the client — and that golden-trace tests assert
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from ..tracing import TraceRecorder
 from .gateway import ToolGateway
-from .llm import AssistantTurn, LLMClient
+from .llm import AssistantTurn, LLMClient, TextCallback
 from .patch_guard import PatchInvalid, validate_patch_ops
 
 SYSTEM_PROMPT = """You are GeoGlobe's map agent. You help users explore geospatial data \
@@ -29,7 +30,11 @@ on a 3-D globe by calling tools.
 
 @dataclass
 class AgentEvent:
-    type: Literal["text", "tool_use", "patch", "tool_result", "usage", "done", "error"]
+    # `text_delta` events carry text as it streams; the turn's `text` event that follows
+    # carries the complete text and supersedes them.
+    type: Literal[
+        "text_delta", "text", "tool_use", "patch", "tool_result", "usage", "done", "error"
+    ]
     data: dict[str, Any]
 
 
@@ -63,15 +68,32 @@ class Orchestrator:
         self._tools = gateway.definitions()
         self._system = [{"type": "text", "text": SYSTEM_PROMPT}]
 
-    def run(self, query: str, recorder: TraceRecorder | None = None) -> Iterator[AgentEvent]:
+    def run(
+        self,
+        query: str,
+        recorder: TraceRecorder | None = None,
+        on_text_delta: TextCallback | None = None,
+        stop: threading.Event | None = None,
+    ) -> Iterator[AgentEvent]:
+        """Run the loop for one query, yielding events.
+
+        `on_text_delta` receives assistant text as it streams (it is called from inside
+        the LLM call, so it cannot be a yielded event). Setting `stop` (e.g. when the
+        client disconnects) ends the run before the next model call or tool call."""
         messages: list[dict[str, Any]] = [{"role": "user", "content": query}]
         request_span = recorder.span("agent.request", query=query) if recorder else None
 
         for turn in range(self._max_turns):
+            if stop is not None and stop.is_set():
+                break
             model = self._planner_model if turn == 0 else self._fast_model
             turn_span = recorder.span("agent.turn", turn=turn, model=model) if recorder else None
             assistant: AssistantTurn = self._llm.create(
-                model=model, system=self._system, messages=messages, tools=self._tools
+                model=model,
+                system=self._system,
+                messages=messages,
+                tools=self._tools,
+                on_text=on_text_delta,
             )
             if recorder:
                 u = assistant.usage
@@ -101,6 +123,8 @@ class Orchestrator:
 
             tool_results: list[dict[str, Any]] = []
             for call in assistant.tool_calls:
+                if stop is not None and stop.is_set():
+                    break
                 yield AgentEvent("tool_use", {"name": call.name, "input": call.input})
                 tool_span = recorder.span("tool", tool=call.name) if recorder else None
                 result = self._gateway.invoke(call.name, call.input)

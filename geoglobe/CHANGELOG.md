@@ -15,6 +15,16 @@
 - **Cost estimates include prompt-cache reads and writes** and use the model that
   actually served each turn (which a fallback can change). Traces record cache tokens.
 - Requires `anthropic>=2.24` (`agent` extra).
+- **Streamed replies.** The chat shows the agent's text as it is written: the socket
+  sends `text_delta` events, and each turn's `text` event (the complete text) replaces
+  them. Clients that ignore `text_delta` see the same transcript as before.
+- **Fix: one chat query no longer stalls the API.** The agent loop ran on the server's
+  event loop, so every other request on that worker (health checks, map queries, other
+  chats) waited for the whole run. It now runs in a worker thread, and stops at its next
+  step when the client disconnects instead of spending tokens for nobody.
+- **Fix: the turn after a refusal fallback.** Fallback blocks were replayed with the
+  Python field name `from_`, which the API rejects. After a mid-output fallback, the
+  declined partial's thinking and tool calls are no longer replayed or run.
 
 ## v0.2.0 — 2026-12-21
 

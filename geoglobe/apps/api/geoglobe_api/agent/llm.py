@@ -7,8 +7,12 @@ no network). `AnthropicLLMClient` is the production implementation.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+
+# Receives assistant text as it streams in (one delta at a time).
+TextCallback = Callable[[str], None]
 
 
 @dataclass
@@ -48,7 +52,11 @@ class LLMClient(Protocol):
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
-    ) -> AssistantTurn: ...
+        on_text: TextCallback | None = None,
+    ) -> AssistantTurn:
+        """Run one assistant turn. If `on_text` is given, call it with text deltas as
+        they are generated; the returned turn's `text` is still the complete text."""
+        ...
 
 
 REFUSAL_FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -91,6 +99,7 @@ class AnthropicLLMClient:
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text: TextCallback | None = None,
     ) -> AssistantTurn:
         # Cache the (stable) tool list and system prompt so multi-turn loops are cheap.
         # Both are byte-identical on every turn: the history-editing check that the
@@ -112,39 +121,63 @@ class AnthropicLLMClient:
             "messages": messages,
         }
         if self._refusal_fallbacks:
-            response = self._client.beta.messages.create(
-                **request, betas=[REFUSAL_FALLBACK_BETA], fallbacks="default"
-            )
+            request["betas"] = [REFUSAL_FALLBACK_BETA]
+            request["fallbacks"] = "default"
+        api = self._client.beta.messages if self._refusal_fallbacks else self._client.messages
+
+        if on_text is None:
+            response = api.create(**request)
         else:
-            response = self._client.messages.create(**request)
+            # Stream so the user sees text as it is written; the SDK assembles the
+            # complete message, which is what goes into the history.
+            with api.stream(**request) as stream:
+                for delta in stream.text_stream:
+                    on_text(delta)
+                response = stream.get_final_message()
+        return turn_from_response(response)
 
-        text_parts: list[str] = []
-        tool_calls: list[ToolCall] = []
-        assistant_content: list[dict[str, Any]] = []
-        # Every block goes back unchanged on the next turn (thinking blocks, empty ones
-        # included, and `fallback` blocks): the history must stay append-only.
-        for block in response.content:
-            assistant_content.append(block.model_dump())
-            if block.type == "text":
-                text_parts.append(block.text)
-            elif block.type == "tool_use":
-                tool_calls.append(ToolCall(id=block.id, name=block.name, input=dict(block.input)))
 
-        usage = response.usage
-        return AssistantTurn(
-            text="".join(text_parts),
-            tool_calls=tool_calls,
-            assistant_content=assistant_content,
-            stop_reason=response.stop_reason or "end_turn",
-            usage=Usage(
-                input_tokens=getattr(usage, "input_tokens", 0) or 0,
-                output_tokens=getattr(usage, "output_tokens", 0) or 0,
-                cache_read_input_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
-                cache_creation_input_tokens=getattr(usage, "cache_creation_input_tokens", 0)
-                or 0,
-            ),
-            model=getattr(response, "model", None),
-        )
+def turn_from_response(response: Any) -> AssistantTurn:
+    """Convert an SDK Message into an AssistantTurn.
+
+    The history must stay append-only, so blocks go back unchanged on the next turn
+    (thinking blocks, empty ones included), serialised with their API field names
+    (`to_dict()`: a `fallback` block's `from` field is `from_` in Python).
+
+    The one exception is a mid-output refusal fallback, which only a streamed response
+    contains: the declined partial stays in `content` ahead of the last `fallback` block.
+    Only its text is continuation context, so thinking and tool_use blocks before that
+    boundary are neither replayed nor run; the `fallback` blocks stay where they were.
+    """
+    blocks = list(response.content)
+    boundary = max((i for i, b in enumerate(blocks) if b.type == "fallback"), default=-1)
+
+    text_parts: list[str] = []
+    tool_calls: list[ToolCall] = []
+    assistant_content: list[dict[str, Any]] = []
+    for i, block in enumerate(blocks):
+        if i < boundary and block.type not in ("text", "fallback"):
+            continue
+        assistant_content.append(block.to_dict())
+        if block.type == "text":
+            text_parts.append(block.text)
+        elif block.type == "tool_use":
+            tool_calls.append(ToolCall(id=block.id, name=block.name, input=dict(block.input)))
+
+    usage = response.usage
+    return AssistantTurn(
+        text="".join(text_parts),
+        tool_calls=tool_calls,
+        assistant_content=assistant_content,
+        stop_reason=response.stop_reason or "end_turn",
+        usage=Usage(
+            input_tokens=getattr(usage, "input_tokens", 0) or 0,
+            output_tokens=getattr(usage, "output_tokens", 0) or 0,
+            cache_read_input_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
+            cache_creation_input_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        ),
+        model=getattr(response, "model", None),
+    )
 
 
 @dataclass
@@ -160,6 +193,10 @@ class ScriptedLLMClient:
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text: TextCallback | None = None,
     ) -> AssistantTurn:
         self.calls.append({"model": model, "messages": messages})
-        return self.turns[len(self.calls) - 1]
+        turn = self.turns[len(self.calls) - 1]
+        if on_text and turn.text:
+            on_text(turn.text)
+        return turn
