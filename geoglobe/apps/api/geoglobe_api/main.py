@@ -1,0 +1,273 @@
+"""FastAPI app exposing the internal Data Service API (ARCHITECTURE §4)."""
+
+from __future__ import annotations
+
+from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+
+from .agent.gateway import build_gateway
+from .agent.llm import LLMClient
+from .agent.orchestrator import Orchestrator
+from .cache import CacheBackend, build_cache, cache_key
+from .config import VERSION, Settings, get_settings
+from .models import (
+    Catalog,
+    GeoQueryRequest,
+    GeoQueryResponse,
+    RagHitModel,
+    RagSearchRequest,
+    RagSearchResponse,
+    SqlQueryRequest,
+    SqlQueryResponse,
+)
+from .rag import RagService, RagUnavailable, build_rag_service
+from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
+from .security import AuthContext, AuthUnavailable, JwtError, authenticate_ws, require_auth
+from .sql_guard import SqlNotAllowed, validate_read_only_sql
+from .tiles import InvalidTile, validate_tile
+from .tracing import TraceRecorder, TraceStore, build_trace_store
+
+_rag_singleton: RagService | None = None
+_trace_store: TraceStore | None = None
+_cache: CacheBackend | None = None
+
+
+def get_cache() -> CacheBackend:
+    global _cache
+    if _cache is None:
+        _cache = build_cache(get_settings().redis_url)
+    return _cache
+
+
+def get_rag() -> RagService:
+    global _rag_singleton
+    if _rag_singleton is None:
+        _rag_singleton = build_rag_service(get_settings())
+    return _rag_singleton
+
+
+def get_trace_store() -> TraceStore:
+    global _trace_store
+    if _trace_store is None:
+        settings = get_settings()
+        _trace_store = build_trace_store(settings.redis_url, settings.trace_buffer_size)
+    return _trace_store
+
+
+_repo_singleton: DataRepository | None = None
+
+
+def build_repository(settings: Settings) -> DataRepository:
+    if settings.database_url:
+        from .postgis import PostgisRepository  # imported lazily so tests need no DB driver
+
+        return PostgisRepository()
+    return InMemoryRepository()
+
+
+def get_repository() -> DataRepository:
+    global _repo_singleton
+    if _repo_singleton is None:
+        _repo_singleton = build_repository(get_settings())
+    return _repo_singleton
+
+
+def build_llm(settings: Settings) -> LLMClient:
+    if settings.agent_llm == "demo":
+        from .agent.demo import DemoLLMClient
+
+        return DemoLLMClient()
+    from .agent.llm import AnthropicLLMClient
+
+    return AnthropicLLMClient(api_key=settings.anthropic_api_key)
+
+
+def create_app(repository: DataRepository | None = None) -> FastAPI:
+    app = FastAPI(title="GeoGlobe Data Service", version=VERSION)
+    settings = get_settings()
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
+
+    if repository is not None:
+        global _repo_singleton, _cache
+        _repo_singleton = repository
+        _cache = None  # cached results belong to the previous repository
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        """Liveness: the process is up. Cheap; never touches dependencies."""
+        return {"status": "ok", "version": VERSION, "environment": settings.environment}
+
+    @app.get("/ready")
+    def ready(response: Response) -> dict[str, str]:
+        """Readiness: the repository answers (DB reachable, schema present)."""
+        try:
+            get_repository().catalog()
+        except Exception as exc:  # any dependency failure → not ready
+            response.status_code = 503
+            return {"status": "unavailable", "detail": type(exc).__name__}
+        return {"status": "ready"}
+
+    @app.get("/auth/config")
+    def auth_config(cfg: Settings = Depends(get_settings)) -> dict:
+        """Public sign-in settings for the web app, read at runtime so one web image
+        works with any identity provider. Contains no secrets."""
+        oidc = None
+        if cfg.oidc_issuer and cfg.oidc_client_id:
+            oidc = {
+                "issuer": cfg.oidc_issuer,
+                "client_id": cfg.oidc_client_id,
+                "audience": cfg.oidc_audience,
+                "scopes": cfg.oidc_scopes,
+                "token": cfg.oidc_token,
+            }
+        return {"auth_required": cfg.auth_required, "oidc": oidc}
+
+    @app.get("/layers/catalog", response_model=Catalog)
+    def catalog(repo: DataRepository = Depends(get_repository)) -> Catalog:
+        return Catalog(datasets=repo.catalog())
+
+    @app.post("/query/geo", response_model=GeoQueryResponse)
+    def query_geo(
+        req: GeoQueryRequest,
+        repo: DataRepository = Depends(get_repository),
+        settings: Settings = Depends(get_settings),
+        _auth: AuthContext = Depends(require_auth),
+    ) -> GeoQueryResponse:
+        if req.limit > settings.max_rows:
+            req.limit = settings.max_rows
+        cache = get_cache()
+        key = cache_key("geo", req.model_dump())
+        cached = cache.get(key)
+        if cached is not None:
+            return GeoQueryResponse.model_validate_json(cached)
+        try:
+            resp = repo.query_geo(req)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        cache.set(key, resp.model_dump_json(), settings.query_cache_ttl_s)
+        return resp
+
+    @app.post("/query/sql", response_model=SqlQueryResponse)
+    def query_sql(
+        req: SqlQueryRequest,
+        repo: DataRepository = Depends(get_repository),
+        _auth: AuthContext = Depends(require_auth),
+    ) -> SqlQueryResponse:
+        try:
+            validate_read_only_sql(req.sql)  # reject early with a clear 400
+        except SqlNotAllowed as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        try:
+            cols, rows = repo.query_sql(req.sql, req.limit)
+        except UnsupportedOperation as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return SqlQueryResponse(columns=cols, rows=rows)
+
+    @app.get("/tiles/{layer}/{z}/{x}/{y}.mvt")
+    def tiles(
+        layer: str, z: int, x: int, y: int, repo: DataRepository = Depends(get_repository)
+    ) -> Response:
+        try:
+            validate_tile(z, x, y)  # reject bad coordinates before touching the repo
+            data = repo.mvt_tile(layer, z, x, y)
+        except InvalidTile as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except UnsupportedOperation as exc:
+            raise HTTPException(status_code=501, detail=str(exc)) from exc
+        return Response(content=data, media_type="application/vnd.mapbox-vector-tile")
+
+    @app.post("/rag/search", response_model=RagSearchResponse)
+    def rag_search(req: RagSearchRequest, rag: RagService = Depends(get_rag)) -> RagSearchResponse:
+        try:
+            hits = rag.search(req.query, bbox=req.bbox, k=req.k)
+        except RagUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        return RagSearchResponse(
+            hits=[
+                RagHitModel(
+                    doc_id=h.doc_id,
+                    title=h.title,
+                    text=h.text,
+                    longitude=h.longitude,
+                    latitude=h.latitude,
+                    score=h.score,
+                )
+                for h in hits
+            ]
+        )
+
+    @app.get("/traces")
+    def list_traces(
+        _auth: AuthContext = Depends(require_auth),
+    ) -> list[dict]:
+        """Recent NL-query traces: tool calls, patches, spans, tokens, cost. Replayable."""
+        return get_trace_store().list()
+
+    @app.get("/traces/{trace_id}")
+    def get_trace(trace_id: str, _auth: AuthContext = Depends(require_auth)) -> dict:
+        trace = get_trace_store().get(trace_id)
+        if trace is None:
+            raise HTTPException(status_code=404, detail="trace not found")
+        return trace
+
+    @app.websocket("/ws/agent")
+    async def agent_ws(ws: WebSocket) -> None:
+        """Stream the agent loop: receive {query}, emit text/tool_use/patch/usage/done."""
+        settings = get_settings()
+        # Accept first: the token arrives in the first message (see authenticate_ws), and
+        # an accepted socket can tell the client *why* it is being closed.
+        await ws.accept()
+        try:
+            auth = await authenticate_ws(ws, settings)
+        except JwtError as exc:
+            status = 503 if isinstance(exc, AuthUnavailable) else 401
+            await ws.send_json(
+                {"type": "error", "data": {"message": f"unauthorized: {exc}", "status": status}}
+            )
+            await ws.close(code=1008 if status == 401 else 1011)
+            return
+        if settings.auth_required:
+            await ws.send_json({"type": "ready", "data": {"subject": auth.subject}})
+        repo = get_repository()
+        try:
+            llm = build_llm(settings)
+        except Exception as exc:  # SDK missing or no credentials
+            await ws.send_json({"type": "error", "data": {"message": f"agent unavailable: {exc}"}})
+            await ws.close()
+            return
+
+        # The gateway enforces this session's scopes on every tool call.
+        orchestrator = Orchestrator(
+            llm=llm,
+            gateway=build_gateway(repo, rag=get_rag(), granted_scopes=auth.scopes),
+            planner_model=settings.agent_planner_model,
+            fast_model=settings.agent_fast_model,
+            max_turns=settings.agent_max_turns,
+        )
+        try:
+            while True:
+                payload = await ws.receive_json()
+                query = payload.get("query", "")
+                if not query:
+                    continue
+                recorder = TraceRecorder(query)
+                for event in orchestrator.run(query, recorder=recorder):
+                    await ws.send_json({"type": event.type, "data": event.data})
+                get_trace_store().add(recorder.finish())
+        except WebSocketDisconnect:
+            return
+        except Exception as exc:
+            await ws.send_json({"type": "error", "data": {"message": str(exc)}})
+
+    return app
+
+
+app = create_app()

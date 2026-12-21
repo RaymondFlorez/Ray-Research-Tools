@@ -1,0 +1,32 @@
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+coverage/
+.DS_Store
+
+# playwright
+test-results/
+playwright-report/
+.playwright/
+
+# env
+.env
+.env.local
+*.local
+
+# python (apps/api)
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# editor
+.vscode/
+.idea/
+
+# k8s secrets (infra/k8s/secrets.env.example is the template)
+infra/k8s/secrets.env

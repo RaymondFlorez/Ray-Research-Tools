@@ -1,0 +1,140 @@
+name: GeoGlobe
+
+# GeoGlobe lives in geoglobe/; other tools in this repository have their own tooling.
+on:
+  push:
+    branches: ["**"]
+    paths: ["geoglobe/**", ".github/workflows/geoglobe.yml"]
+  pull_request:
+    paths: ["geoglobe/**", ".github/workflows/geoglobe.yml"]
+
+defaults:
+  run:
+    working-directory: geoglobe
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: geoglobe/package.json # pnpm version from packageManager
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: geoglobe/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Test
+        run: pnpm -r test
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Build
+        run: pnpm -r build
+
+      - name: Bundle size budget
+        run: pnpm --filter @geoglobe/web size
+
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install API (dev + cache + semantic extras)
+        working-directory: geoglobe/apps/api
+        run: pip install -e ".[dev,cache,semantic]"
+
+      - name: Start PostGIS + pgvector and Redis for integration tests
+        run: |
+          docker run -d --name redistest -p 56379:6379 redis:7-alpine
+          docker build -t geoglobe/db infra/db
+          docker run -d --name pgtest -p 55432:5432 -e POSTGRES_PASSWORD=test geoglobe/db
+          for i in $(seq 1 60); do docker exec pgtest pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+
+      - name: Test API (unit, semantic quality, Postgres/Redis integration)
+        working-directory: geoglobe/apps/api
+        env:
+          GEOGLOBE_TEST_DATABASE_URL: postgresql+psycopg://postgres:test@localhost:55432/postgres
+          GEOGLOBE_TEST_REDIS_URL: redis://localhost:56379/15
+        run: pytest -q -rs
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: geoglobe/package.json # pnpm version from packageManager
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: geoglobe/pnpm-lock.yaml
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        working-directory: geoglobe/apps/web
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E
+        working-directory: geoglobe/apps/web
+        run: pnpm test:e2e
+
+  # Build all three images and run the production compose stack end to end (demo LLM,
+  # so no Anthropic key is needed): migrations, seed, API, nginx proxy, agent WebSocket.
+  deploy-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare .env (generated secrets, demo LLM)
+        run: |
+          sed -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^GEOGLOBE_JWT_SECRET=$/GEOGLOBE_JWT_SECRET=$(openssl rand -hex 32)/" \
+              -e "s/^GEOGLOBE_AGENT_LLM=anthropic/GEOGLOBE_AGENT_LLM=demo/" \
+              .env.example > .env
+
+      - name: Build and smoke test the production stack
+        run: ./scripts/smoke-test.sh --down
+
+  k8s-manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Install kustomize + kubeconform
+        run: |
+          go install sigs.k8s.io/kustomize/kustomize/v5@v5.4.3
+          go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7
+
+      - name: Render and validate
+        run: |
+          cp infra/k8s/secrets.env.example infra/k8s/secrets.env
+          kustomize build infra/k8s | kubeconform -strict -summary -kubernetes-version 1.30.0

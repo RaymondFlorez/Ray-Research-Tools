@@ -1,0 +1,86 @@
+# Changelog
+
+## v0.2.0 — 2026-12-21
+
+Semantic search, real sign-in, and shared state across API replicas. **Upgrading from
+v0.1.0:** run `python -m geoglobe_api.migrate` (Compose and k8s do it for you), then
+`python -m geoglobe_api.rag.ingest --reindex` once to re-embed an existing corpus with
+the semantic model. Until then RAG answers 503 with that instruction.
+
+- **Project layout.** GeoGlobe moved into `geoglobe/` so it can share the repository with
+  other tools. Run all commands from there. CI only runs when `geoglobe/` changes.
+- **Release images.** Pushing a `geoglobe-v<version>` tag smoke tests the release images
+  and publishes them to `ghcr.io/<owner>/geoglobe-{web,api,db}` with a GitHub release.
+  The k8s base uses them by default. Compose can run them via `GEOGLOBE_IMAGE_PREFIX`.
+
+- **RAG on pgvector in production.** With a database configured, retrieval uses the
+  shared, persistent `rag_chunks` store instead of a per-process in-memory index.
+  Seeding loads the demo corpus there.
+- **`python -m geoglobe_api.rag.ingest`** loads your own geo-tagged documents. Files are
+  validated first; re-ingesting a document id replaces it.
+- **Fix: RAG returned nothing on pgvector.** Migration 002 built an ivfflat index on an
+  empty table, and measured recall was 0 of 5 documents. Migration 003 replaces it with
+  HNSW (5 of 5).
+- **Fix: re-ingesting duplicated or kept stale chunks.** It duplicated them in memory,
+  and on Postgres it kept the old text and extra chunks. Both stores now replace at the
+  document level.
+- **Postgres integration tests** (migrations, HNSW, ingest, search, bbox, replace) run in
+  CI against the real db image.
+- The smoke test warns instead of failing on an empty RAG corpus.
+- **Fleet-wide agent traces.** With Redis configured, `/traces` is a shared, bounded
+  Redis list, so every API replica shows every trace. Before, each process showed only
+  its own. Verified with two replicas behind nginx.
+- `GET /traces/{id}` now has test coverage (found and 404 cases).
+- Redis integration tests (shared cache with TTL, shared bounded traces) run in CI.
+- Docs: scaling the API under Compose (nginx needs a restart to see new replicas).
+- **Semantic RAG.** Production embeds with a local model (BAAI/bge-small-en-v1.5 via
+  fastembed, 384-d), baked into the API image at build time. No API key, no runtime
+  downloads. On paraphrased questions that share no keywords with their answer, the
+  right document ranks first for all 5 test questions (asserted in CI; the old hashing
+  embedder is checked to do worse). Hashing stays the default for dev and tests.
+- The corpus records its embedder (migration 004, `rag_meta`). A mismatch makes RAG
+  answer 503 with the fix, never wrong results; `python -m geoglobe_api.rag.ingest
+--reindex` re-embeds in place in one transaction.
+- The API container in Compose now runs with a read-only root filesystem, as on k8s.
+- **OIDC sign-in.** Works with any standards-compliant provider (Keycloak, Auth0, Okta,
+  Entra ID, Google, ...). The web app runs Authorization Code + PKCE as a public client
+  and reads its settings from the new public `/auth/config`, so one image fits any
+  provider. The API verifies tokens against the provider's JWKS: asymmetric algorithms
+  only, issuer/audience/expiry checked, keys refetched on rotation with a rate limit.
+  Users get `GEOGLOBE_OIDC_DEFAULT_SCOPES`, and more through scope/role/group claims.
+  An unreachable provider gives 503, not 401. Operator links keep working alongside.
+- **Tokens no longer appear in access logs.** The agent WebSocket takes the token in its
+  first message instead of the URL (`?token=` is still accepted from older clients).
+  Auth failures on the socket now return an error event that explains them.
+- Fix (web): a 401 from a request sent before sign-in finished could drop the new
+  token. Layers now refetch after signing in or out.
+- Tests: the API suite drives the full code + PKCE flow against a bundled test provider
+  (`tests/fake_idp.py`, also usable for local demos); browser E2E covers redirect,
+  state check, PKCE, token exchange, storage and sign-out.
+
+## v0.1.0 — first release
+
+The full 12-step build from `docs/BUILD_PROMPTS.md`.
+
+- **Foundation:** pnpm monorepo, strict TypeScript, ESLint/Prettier, CI.
+- **Scene State:** Zod schema, derived types, validated JSON Patch engine.
+- **Globe:** deck.gl `GlobeView` renderer behind a swappable interface; scene-driven
+  camera, layers, time and selection.
+- **Layers:** adapters for GeoJSON, scatterplot, column, heatmap, arc and vector/raster
+  tiles; color scales; attribute and time filters.
+- **Data Service:** catalog, geo query, guarded read-only SQL, MVT tiles; PostGIS and
+  in-memory repositories.
+- **Interactivity:** picking, inspector, timeline scrubber.
+- **Agent:** Anthropic tool loop with model routing, prompt caching and streaming over
+  WebSocket; golden-trace tests.
+- **RAG:** geo-tagged retrieval with hashing embeddings; in-memory and pgvector stores.
+- **Tools:** MCP client with namespaced tools; action tools (web fetch, geocode);
+  scoped, rate-limited gateway.
+- **Hardening:** JWT auth with scopes, patch guard, output truncation, traces with
+  token and cost accounting.
+- **Performance and polish:** server query cache (Redis or in-memory), viewport culling,
+  zoom-based decimation, status badges, legends, light and dark themes, command palette,
+  mobile layout, code splitting with a CI bundle budget.
+- **Packaging:** web, api and db images; production Compose; Kubernetes base; typed and
+  validated production config; forward-only migration runner; token issuing; a smoke
+  test that runs one NL query end to end; deployment docs and migration runbook.

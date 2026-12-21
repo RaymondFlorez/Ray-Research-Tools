@@ -6,6 +6,14 @@ Research tooling for the Alphalytica / Grand Chessboard platform.
 
 - [Picasso — Analytic Canvas PRD and Technical Specification (v1.1)](docs/picasso/PRD.md) — infinite spatial canvas where financial analysis is built as a live computational graph: canvas/spatial model, AI routing and multi-agent orchestration, asset-class analytics and simulation engine, security and scalability.
 
+## Projects
+
+| Project | Description |
+|---|---|
+| [GeoGlobe](geoglobe/) | 3-D Earth globe with data layers you query in natural language: an LLM agent with RAG, action and MCP tools drives the scene. Self-contained pnpm + Python project with its own docs, CI workflow and deployment (Docker Compose, Kubernetes). See [geoglobe/README.md](geoglobe/README.md). |
+
+The Picasso packages, crates and apps below live at the repository root (npm workspaces).
+
 ## Packages
 
 | Package | Description |
