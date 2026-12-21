@@ -137,7 +137,8 @@ embeddings, and an existing corpus needs a one-off `python -m geoglobe_api.rag.i
 ### Releasing
 
 Bump the version in `package.json` (all five), `apps/api/pyproject.toml`,
-`apps/api/geoglobe_api/__init__.py`, `.env.example` and `infra/k8s/kustomization.yaml`.
+`apps/api/geoglobe_api/__init__.py`, `.env.example`, the image defaults in
+`docker-compose.prod.yml` and `infra/k8s/kustomization.yaml`.
 Give `CHANGELOG.md` a `## v<version>` section, merge to `main`, then push a tag
 `geoglobe-v<version>`, or create it as a release in the GitHub UI on `main`. The
 **GeoGlobe release** workflow checks that the tag matches the version, builds the three

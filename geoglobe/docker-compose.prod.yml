@@ -13,7 +13,7 @@ x-api-image: &api-image
   build:
     context: .
     dockerfile: apps/api/Dockerfile
-  image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}api:${GEOGLOBE_VERSION:-0.2.0}
+  image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}api:${GEOGLOBE_VERSION:-0.3.0}
   env_file: .env
   # Same hardening as the k8s pods: nothing in the image is writable at runtime.
   read_only: true
@@ -27,7 +27,7 @@ x-api-image: &api-image
 services:
   db:
     build: ./infra/db
-    image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}db:${GEOGLOBE_VERSION:-0.2.0}
+    image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}db:${GEOGLOBE_VERSION:-0.3.0}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -90,7 +90,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}web:${GEOGLOBE_VERSION:-0.2.0}
+    image: ${GEOGLOBE_IMAGE_PREFIX:-geoglobe/}web:${GEOGLOBE_VERSION:-0.3.0}
     restart: unless-stopped
     environment:
       API_UPSTREAM: http://api:8000

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 — 2026-12-21
+
+The agent moves to the current Claude models, streams its replies, and can use external
+MCP servers. **Upgrading from v0.2.0:** no database changes. Under zero data retention,
+set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5` (Opus 5.6 needs 30-day retention).
+Source installs need the `agent` extra's new minimums (`anthropic>=2.24`, `mcp>=2.4`).
 
 - **Agent runs on Claude Opus 5.6 (planning) and Claude Sonnet 5.6 (tool loop)**, up from
   Opus 4.8 / Sonnet 4.6. Opus 5.6 requires 30-day data retention. Under zero data
