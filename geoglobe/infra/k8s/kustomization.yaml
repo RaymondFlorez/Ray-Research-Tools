@@ -39,15 +39,15 @@ secretGenerator:
 images:
   - name: geoglobe/api
     newName: ghcr.io/raymondflorez/geoglobe-api
-    newTag: 0.2.0
+    newTag: 0.3.0
   - name: geoglobe/web
     newName: ghcr.io/raymondflorez/geoglobe-web
-    newTag: 0.2.0
+    newTag: 0.3.0
   - name: geoglobe/db
     newName: ghcr.io/raymondflorez/geoglobe-db
-    newTag: 0.2.0
+    newTag: 0.3.0
 
 labels:
   - pairs:
       app.kubernetes.io/part-of: geoglobe
-      app.kubernetes.io/version: 0.2.0
+      app.kubernetes.io/version: 0.3.0

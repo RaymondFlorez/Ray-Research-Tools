@@ -1,5 +1,44 @@
 # Changelog
 
+## v0.3.0 — 2026-12-21
+
+The agent moves to the current Claude models, streams its replies, and can use external
+MCP servers. **Upgrading from v0.2.0:** no database changes. Under zero data retention,
+set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5` (Opus 5.6 needs 30-day retention).
+Source installs need the `agent` extra's new minimums (`anthropic>=2.24`, `mcp>=2.4`).
+
+- **Agent runs on Claude Opus 5.6 (planning) and Claude Sonnet 5.6 (tool loop)**, up from
+  Opus 4.8 / Sonnet 4.6. Opus 5.6 requires 30-day data retention. Under zero data
+  retention, set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5`.
+- Effort is now explicit (`GEOGLOBE_AGENT_EFFORT`, default `medium`). `max_tokens` rose
+  to 16,000 because thinking, always on for these models, counts toward it.
+- **Refusal handling.** Server-side fallbacks (`fallbacks: "default"`) retry a turn
+  declined by a safety classifier on a permitted fallback model. A turn that still ends
+  in `refusal`, or is cut off at `max_tokens`, now ends the run with an explanation. Its
+  tool calls are never executed; before, they could run.
+- Tools run only when the model stops with `tool_use`.
+- **Cost estimates include prompt-cache reads and writes** and use the model that
+  actually served each turn (which a fallback can change). Traces record cache tokens.
+- Requires `anthropic>=2.24` (`agent` extra).
+- **Streamed replies.** The chat shows the agent's text as it is written: the socket
+  sends `text_delta` events, and each turn's `text` event (the complete text) replaces
+  them. Clients that ignore `text_delta` see the same transcript as before.
+- **Fix: one chat query no longer stalls the API.** The agent loop ran on the server's
+  event loop, so every other request on that worker (health checks, map queries, other
+  chats) waited for the whole run. It now runs in a worker thread, and stops at its next
+  step when the client disconnects instead of spending tokens for nobody.
+- **MCP servers work.** `GEOGLOBE_MCP_SERVERS` lists external MCP servers (Streamable
+  HTTP, optional headers). Their tools reach the agent as `<server>__<tool>`; an
+  unreachable server only loses its own tools. Requires `mcp>=2.4` (`agent` extra).
+  Before, the production MCP client was a stub.
+- **Fix: MCP access with sign-in on.** MCP tools needed an `mcp:<server>` scope that no
+  token could carry, so signed-in users were always refused. Now `mcp` grants every
+  server and `mcp:<server>` (or `geoglobe:mcp:<server>`) grants one. Sessions are only
+  offered tools their scopes allow.
+- **Fix: the turn after a refusal fallback.** Fallback blocks were replayed with the
+  Python field name `from_`, which the API rejects. After a mid-output fallback, the
+  declined partial's thinking and tool calls are no longer replayed or run.
+
 ## v0.2.0 — 2026-12-21
 
 Semantic search, real sign-in, and shared state across API replicas. **Upgrading from

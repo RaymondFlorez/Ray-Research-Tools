@@ -6,8 +6,9 @@ MCP tools reads and changes the rendered scene. You can treat the globe as a **q
 visual database**: "show me earthquakes over magnitude 5 in the Pacific and fly there"
 becomes a filtered layer, a camera move, and an answer.
 
-**v0.2.0** · all 12 build steps in [docs/BUILD_PROMPTS.md](docs/BUILD_PROMPTS.md) are
-implemented, plus semantic RAG and OIDC sign-in. See [CHANGELOG.md](CHANGELOG.md).
+**v0.3.0** · all 12 build steps in [docs/BUILD_PROMPTS.md](docs/BUILD_PROMPTS.md) are
+implemented, plus semantic RAG, OIDC sign-in, external MCP servers and streamed agent
+replies. See [CHANGELOG.md](CHANGELOG.md).
 
 ### What's in it
 

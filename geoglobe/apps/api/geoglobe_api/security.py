@@ -19,6 +19,7 @@ import base64
 import hashlib
 import hmac
 import json
+import re
 import time
 from dataclasses import dataclass
 
@@ -28,6 +29,13 @@ from .config import Settings, get_settings
 from .oidc import OidcError, OidcUnavailable, OidcVerifier
 
 ALL_SCOPES = {"scene", "data", "rag", "action", "mcp"}
+# `mcp` grants every configured MCP server; `mcp:<server>` grants just that one.
+_MCP_SERVER_SCOPE = re.compile(r"^mcp:[a-z0-9][a-z0-9_-]{0,31}$")
+
+
+def is_app_scope(name: str) -> bool:
+    return name in ALL_SCOPES or bool(_MCP_SERVER_SCOPE.match(name))
+
 WS_AUTH_TIMEOUT_S = 10.0
 
 
@@ -119,9 +127,9 @@ def oidc_scopes(claims: dict, default_scopes: str) -> set[str]:
     granted = set(default_scopes.split())
     for value in _claim_values(claims):
         name = value.removeprefix("geoglobe:")
-        if name in ALL_SCOPES:
+        if is_app_scope(name):
             granted.add(name)
-    return granted & ALL_SCOPES
+    return {s for s in granted if is_app_scope(s)}
 
 
 _verifiers: dict[tuple[str, str], OidcVerifier] = {}

@@ -5,10 +5,21 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import __version__ as VERSION
+
+
+class McpServer(BaseModel):
+    """One external MCP server the agent may use (Streamable HTTP)."""
+
+    # Tools appear to the model as <name>__<tool>; `mcp:<name>` is the scope for them.
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,31}$")
+    url: str = Field(pattern=r"^https?://")
+    # Sent with every request, e.g. {"Authorization": "Bearer ..."}.
+    headers: dict[str, str] = Field(default_factory=dict)
+    timeout_s: float = Field(default=30.0, gt=0, le=300)
 
 
 class Settings(BaseSettings):
@@ -28,11 +39,34 @@ class Settings(BaseSettings):
 
     # LLM agent (Step 7). API key resolved by the Anthropic SDK if unset here.
     anthropic_api_key: str | None = None
-    agent_planner_model: str = "claude-opus-4-8"
-    agent_fast_model: str = "claude-sonnet-4-6"
+    # The planner handles the first turn of each question; the fast model runs the tool
+    # loop after it. Claude Opus 5.6 needs 30-day data retention: under zero data
+    # retention use claude-opus-5-5. The fast model can't read the planner's thinking,
+    # so set both to the same model to keep the plan's reasoning across turns.
+    agent_planner_model: str = "claude-opus-5-6"
+    agent_fast_model: str = "claude-sonnet-5-6"
     agent_max_turns: int = 12
+    # Thinking depth (thinking is always on for the current models). Their API default
+    # is "medium"; raise for harder questions, lower for cheaper/faster turns.
+    agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # Room for thinking + the reply in each turn (thinking counts toward the limit).
+    agent_max_tokens: int = 16000
+    # Server-side refusal fallbacks: a turn declined by a safety classifier is retried on
+    # a permitted fallback model within the same call. Claude API only.
+    agent_refusal_fallbacks: bool = True
     # "demo" swaps in a deterministic, key-free LLM (smoke tests, offline demos).
     agent_llm: Literal["anthropic", "demo"] = "anthropic"
+    # External MCP servers, as JSON: [{"name": "weather", "url": "https://.../mcp",
+    # "headers": {"Authorization": "Bearer ..."}}]. Needs the `agent` extra.
+    mcp_servers: list[McpServer] = Field(default_factory=list)
+
+    @field_validator("mcp_servers")
+    @classmethod
+    def _unique_mcp_names(cls, servers: list[McpServer]) -> list[McpServer]:
+        names = [s.name for s in servers]
+        if len(names) != len(set(names)):
+            raise ValueError("MCP server names must be unique")
+        return servers
 
     # Auth (Step 10). Off by default for dev; enable + set a secret in production.
     auth_required: bool = False

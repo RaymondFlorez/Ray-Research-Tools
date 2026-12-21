@@ -10,7 +10,16 @@ function agentSocketUrl(): string {
 }
 
 export interface AgentEvent {
-  type: 'ready' | 'text' | 'tool_use' | 'patch' | 'tool_result' | 'usage' | 'done' | 'error';
+  type:
+    | 'ready'
+    | 'text_delta'
+    | 'text'
+    | 'tool_use'
+    | 'patch'
+    | 'tool_result'
+    | 'usage'
+    | 'done'
+    | 'error';
   data: {
     text?: string;
     name?: string;

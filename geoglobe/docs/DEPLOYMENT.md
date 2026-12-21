@@ -79,7 +79,8 @@ The API verifies each token's signature against the provider's published keys (J
 cached, refetched on key rotation), plus issuer, audience and expiry. Only asymmetric
 algorithms are accepted. Every signed-in user gets `GEOGLOBE_OIDC_DEFAULT_SCOPES`
 (`scene data rag`). To grant more per user, give them a scope, role or group named
-`action` / `mcp`, or the safer namespaced `geoglobe:action` / `geoglobe:mcp`. The API
+`action` / `mcp`, or the safer namespaced `geoglobe:action` / `geoglobe:mcp`
+(`mcp:<server>` grants a single MCP server). The API
 reads `scope`, `scp`, `roles`, `groups` and Keycloak's `realm_access.roles`. If the
 provider is unreachable, requests get 503, not 401, so users aren't bounced to sign-in.
 
@@ -100,8 +101,9 @@ docker compose -f docker-compose.prod.yml exec api \
 
 Opening the link stores the token in the tab's `sessionStorage` and removes it from the
 address bar. The token travels in the URL fragment, so it never reaches servers or logs.
-The scopes are `scene`, `data`, `rag`, `action` (web fetch/geocode) and `mcp`. Leave out
-`action` and `mcp` unless the user needs them.
+The scopes are `scene`, `data`, `rag`, `action` (web fetch/geocode) and `mcp` (every
+MCP server; `mcp:<server>` for one). Leave out `action` and `mcp` unless the user needs
+them.
 
 The agent WebSocket receives the token in its first message, never in the URL, so
 tokens stay out of nginx and API access logs.
@@ -135,7 +137,8 @@ embeddings, and an existing corpus needs a one-off `python -m geoglobe_api.rag.i
 ### Releasing
 
 Bump the version in `package.json` (all five), `apps/api/pyproject.toml`,
-`apps/api/geoglobe_api/__init__.py`, `.env.example` and `infra/k8s/kustomization.yaml`.
+`apps/api/geoglobe_api/__init__.py`, `.env.example`, the image defaults in
+`docker-compose.prod.yml` and `infra/k8s/kustomization.yaml`.
 Give `CHANGELOG.md` a `## v<version>` section, merge to `main`, then push a tag
 `geoglobe-v<version>`, or create it as a release in the GitHub UI on `main`. The
 **GeoGlobe release** workflow checks that the tag matches the version, builds the three
@@ -241,8 +244,12 @@ any environment, as does an OIDC issuer without an audience.
 | `GEOGLOBE_OIDC_DEFAULT_SCOPES`                        | `scene data rag`       | App scopes for every signed-in user                             |
 | `GEOGLOBE_AGENT_LLM`                                  | `anthropic`            | `demo` = deterministic, key-free (tests/demos)                  |
 | `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset                  | Falls back to the SDK's own env lookup                          |
-| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet          | Model routing for the agent                                     |
+| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus 5.6 / Sonnet 5.6  | Opus 5.6 needs 30-day data retention (ZDR: `claude-opus-5-5`)   |
 | `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                   | Agent loop cap                                                  |
+| `GEOGLOBE_AGENT_EFFORT`                               | `medium`               | Thinking depth: `low` … `max`                                   |
+| `GEOGLOBE_AGENT_MAX_TOKENS`                           | `16000`                | Per turn, thinking included                                     |
+| `GEOGLOBE_AGENT_REFUSAL_FALLBACKS`                    | `true`                 | Retry classifier-declined turns on a fallback model             |
+| `GEOGLOBE_MCP_SERVERS`                                | `[]`                   | External MCP servers (JSON); see "MCP servers" below            |
 | `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                |
 | `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set |
 | `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it   |
@@ -327,6 +334,28 @@ continents pull apart under the ocean" finds the Mid-Atlantic Ridge.
 
   It takes a lock and swaps the column type, rows and HNSW index in one transaction.
   Restart the API afterwards so every replica re-checks the corpus.
+
+### MCP servers
+
+The agent can use tools from external MCP servers over Streamable HTTP. List them in
+`GEOGLOBE_MCP_SERVERS` as JSON (keep it in `.env` or a k8s Secret if headers carry
+credentials):
+
+```bash
+GEOGLOBE_MCP_SERVERS='[{"name": "weather", "url": "https://weather.example.com/mcp",
+  "headers": {"Authorization": "Bearer <token>"}, "timeout_s": 30}]'
+```
+
+- `name` (lowercase letters, digits, `-`) prefixes the server's tools for the model,
+  e.g. `weather__forecast`, and names the scope: `mcp:weather` grants this server,
+  `mcp` grants all of them. Users only see tools their scopes allow.
+- The API image includes the MCP client (`agent` extra).
+- If a server is down, its tools are left out of new chats; the API retries after 30 s.
+  Tool lists are cached for 5 minutes, so restart the API to pick up a changed list
+  immediately.
+- Tool descriptions go into the model's prompt and results into its context (capped
+  at 20,000 characters). Only connect servers you trust as much as the agent itself,
+  and allow the API to reach their hosts in your network policy.
 
 ## 6. Operations notes and known limits
 

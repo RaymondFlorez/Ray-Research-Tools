@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+import threading
+
 from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent.gateway import build_gateway
 from .agent.llm import LLMClient
-from .agent.orchestrator import Orchestrator
+from .agent.mcp import MCPConnection
+from .agent.orchestrator import AgentEvent, Orchestrator
 from .cache import CacheBackend, build_cache, cache_key
 from .config import VERSION, Settings, get_settings
 from .models import (
@@ -55,6 +59,21 @@ def get_trace_store() -> TraceStore:
 
 
 _repo_singleton: DataRepository | None = None
+_mcp_connections: list[MCPConnection] | None = None
+
+
+def get_mcp_connections() -> list[MCPConnection]:
+    """One connection object per configured MCP server, shared across sessions so the
+    tool-list cache is too."""
+    global _mcp_connections
+    if _mcp_connections is None:
+        from .agent.mcp import HttpMCPConnection
+
+        _mcp_connections = [
+            HttpMCPConnection(name=s.name, url=s.url, headers=s.headers, timeout_s=s.timeout_s)
+            for s in get_settings().mcp_servers
+        ]
+    return _mcp_connections
 
 
 def build_repository(settings: Settings) -> DataRepository:
@@ -79,7 +98,12 @@ def build_llm(settings: Settings) -> LLMClient:
         return DemoLLMClient()
     from .agent.llm import AnthropicLLMClient
 
-    return AnthropicLLMClient(api_key=settings.anthropic_api_key)
+    return AnthropicLLMClient(
+        api_key=settings.anthropic_api_key,
+        max_tokens=settings.agent_max_tokens,
+        effort=settings.agent_effort,
+        refusal_fallbacks=settings.agent_refusal_fallbacks,
+    )
 
 
 def create_app(repository: DataRepository | None = None) -> FastAPI:
@@ -244,30 +268,78 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             await ws.close()
             return
 
-        # The gateway enforces this session's scopes on every tool call.
+        # The gateway enforces this session's scopes on every tool call. Building it lists
+        # the MCP servers' tools (network calls), so it runs off the event loop.
+        gateway = await asyncio.to_thread(
+            build_gateway,
+            repo,
+            rag=get_rag(),
+            mcp_connections=get_mcp_connections(),
+            granted_scopes=auth.scopes,
+        )
         orchestrator = Orchestrator(
             llm=llm,
-            gateway=build_gateway(repo, rag=get_rag(), granted_scopes=auth.scopes),
+            gateway=gateway,
             planner_model=settings.agent_planner_model,
             fast_model=settings.agent_fast_model,
             max_turns=settings.agent_max_turns,
         )
+        stop = threading.Event()
         try:
             while True:
                 payload = await ws.receive_json()
                 query = payload.get("query", "")
                 if not query:
                     continue
-                recorder = TraceRecorder(query)
-                for event in orchestrator.run(query, recorder=recorder):
-                    await ws.send_json({"type": event.type, "data": event.data})
-                get_trace_store().add(recorder.finish())
+                await _stream_agent_run(ws, orchestrator, query, stop)
         except WebSocketDisconnect:
+            stop.set()  # a run still in its worker thread ends at its next step
             return
         except Exception as exc:
+            stop.set()
             await ws.send_json({"type": "error", "data": {"message": str(exc)}})
 
     return app
+
+
+async def _stream_agent_run(
+    ws: WebSocket, orchestrator: Orchestrator, query: str, stop: threading.Event
+) -> None:
+    """Run one agent query in a worker thread and forward its events to the socket.
+
+    The orchestrator is synchronous (blocking model calls, database queries, HTTP tool
+    calls), so running it on the event loop would stall every other request on this
+    worker for the whole run. Events cross back to the loop through a queue; streamed
+    text deltas travel the same way, so they keep their order relative to other events.
+    """
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue[AgentEvent | None] = asyncio.Queue()
+
+    def emit(event: AgentEvent | None) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, event)
+
+    def work() -> None:
+        recorder = TraceRecorder(query)
+        try:
+            for event in orchestrator.run(
+                query,
+                recorder=recorder,
+                on_text_delta=lambda text: emit(AgentEvent("text_delta", {"text": text})),
+                stop=stop,
+            ):
+                emit(event)
+            get_trace_store().add(recorder.finish())
+        finally:
+            emit(None)
+
+    worker = asyncio.ensure_future(asyncio.to_thread(work))
+    try:
+        while (event := await queue.get()) is not None:
+            await ws.send_json({"type": event.type, "data": event.data})
+    except BaseException:
+        stop.set()
+        raise
+    await worker  # re-raise anything the run raised
 
 
 app = create_app()

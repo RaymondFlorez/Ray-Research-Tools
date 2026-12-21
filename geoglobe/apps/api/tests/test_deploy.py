@@ -55,14 +55,23 @@ def test_demo_llm_runs_an_nl_query_end_to_end(monkeypatch):
         with client.websocket_connect("/ws/agent") as ws:
             for _ in range(2):  # the demo client is stateless: a second query works too
                 ws.send_json({"query": "anything"})
-                types = []
+                types, streamed, texts = [], "", []
                 while True:
                     event = ws.receive_json()
                     types.append(event["type"])
                     assert event["type"] != "error", event
+                    if event["type"] == "text_delta":
+                        streamed += event["data"]["text"]
+                    elif event["type"] == "text":
+                        # The complete text follows (and supersedes) its deltas.
+                        assert streamed == event["data"]["text"]
+                        texts.append(streamed)
+                        streamed = ""
                     if event["type"] == "done":
                         break
                 assert "patch" in types
+                assert types.index("text_delta") < types.index("text")
+                assert len(texts) == 2
     finally:
         get_settings.cache_clear()
 
@@ -89,3 +98,42 @@ def test_issued_token_is_accepted(monkeypatch):
             issue("bob", ["root"], 60)
     finally:
         get_settings.cache_clear()
+
+
+def test_a_running_agent_query_does_not_block_other_requests(monkeypatch):
+    """The synchronous agent loop runs in a worker thread, not on the event loop."""
+    import threading
+    import time
+
+    from geoglobe_api import main
+    from geoglobe_api.agent.llm import AssistantTurn
+
+    started, release = threading.Event(), threading.Event()
+
+    class SlowLLM:
+        def create(self, model, system, messages, tools, on_text=None):
+            started.set()
+            release.wait(timeout=10)  # a long model call
+            return AssistantTurn(text="Done.", tool_calls=[], assistant_content=[])
+
+    monkeypatch.setattr(main, "build_llm", lambda settings: SlowLLM())
+    with TestClient(create_app(repository=InMemoryRepository())) as client:
+        events: list[str] = []
+
+        def run_query() -> None:
+            with client.websocket_connect("/ws/agent") as ws:
+                ws.send_json({"query": "slow"})
+                while (event := ws.receive_json())["type"] != "done":
+                    events.append(event["type"])
+
+        worker = threading.Thread(target=run_query)
+        worker.start()
+        try:
+            assert started.wait(timeout=5)
+            t0 = time.monotonic()
+            assert client.get("/health").status_code == 200
+            assert time.monotonic() - t0 < 2  # answered while the model call is in flight
+        finally:
+            release.set()
+            worker.join(timeout=10)
+        assert "text" in events

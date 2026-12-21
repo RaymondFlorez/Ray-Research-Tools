@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .llm import AssistantTurn, ToolCall, Usage
+from .llm import AssistantTurn, TextCallback, ToolCall, Usage
 
 _TOOL_TURN = AssistantTurn(
     text="Pulling up earthquakes of magnitude 5+ around the Pacific.",
@@ -54,6 +54,7 @@ class DemoLLMClient:
         system: list[dict[str, Any]],
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
+        on_text: TextCallback | None = None,
     ) -> AssistantTurn:
         # Count assistant turns since the most recent plain-text user query.
         turns_so_far = 0
@@ -62,4 +63,9 @@ class DemoLLMClient:
                 break
             if msg.get("role") == "assistant":
                 turns_so_far += 1
-        return _TOOL_TURN if turns_so_far == 0 else _FINAL_TURN
+        turn = _TOOL_TURN if turns_so_far == 0 else _FINAL_TURN
+        if on_text:
+            # Stream word by word so the deployed stack exercises the delta path too.
+            for i, word in enumerate(turn.text.split(" ")):
+                on_text(word if i == 0 else f" {word}")
+        return turn
