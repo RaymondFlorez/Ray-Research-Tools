@@ -244,7 +244,8 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
 
     @app.websocket("/ws/agent")
     async def agent_ws(ws: WebSocket) -> None:
-        """Stream the agent loop: receive {query}, emit text/tool_use/patch/usage/done."""
+        """One agent conversation per socket. Receive {query, scene?} (or {type: "reset"})
+        and stream text_delta/text/tool_use/patch/notice/usage/done events."""
         settings = get_settings()
         # Accept first: the token arrives in the first message (see authenticate_ws), and
         # an accepted socket can tell the client *why* it is being closed.
@@ -288,10 +289,17 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
         try:
             while True:
                 payload = await ws.receive_json()
-                query = payload.get("query", "")
-                if not query:
+                if payload.get("type") == "reset":
+                    orchestrator.reset()  # the socket is one conversation; start over
+                    await ws.send_json({"type": "reset", "data": {}})
                     continue
-                await _stream_agent_run(ws, orchestrator, query, stop)
+                query = payload.get("query", "")
+                if not isinstance(query, str) or not query:
+                    continue
+                scene = payload.get("scene")
+                await _stream_agent_run(
+                    ws, orchestrator, query, stop, scene if isinstance(scene, dict) else None
+                )
         except WebSocketDisconnect:
             stop.set()  # a run still in its worker thread ends at its next step
             return
@@ -303,7 +311,11 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
 
 
 async def _stream_agent_run(
-    ws: WebSocket, orchestrator: Orchestrator, query: str, stop: threading.Event
+    ws: WebSocket,
+    orchestrator: Orchestrator,
+    query: str,
+    stop: threading.Event,
+    scene: dict | None = None,
 ) -> None:
     """Run one agent query in a worker thread and forward its events to the socket.
 
@@ -326,6 +338,7 @@ async def _stream_agent_run(
                 recorder=recorder,
                 on_text_delta=lambda text: emit(AgentEvent("text_delta", {"text": text})),
                 stop=stop,
+                scene=scene,
             ):
                 emit(event)
             get_trace_store().add(recorder.finish())

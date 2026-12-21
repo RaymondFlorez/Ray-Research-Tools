@@ -59,7 +59,7 @@ class DemoLLMClient:
         # Count assistant turns since the most recent plain-text user query.
         turns_so_far = 0
         for msg in reversed(messages):
-            if msg.get("role") == "user" and isinstance(msg.get("content"), str):
+            if msg.get("role") == "user" and _is_query(msg.get("content")):
                 break
             if msg.get("role") == "assistant":
                 turns_so_far += 1
@@ -69,3 +69,11 @@ class DemoLLMClient:
             for i, word in enumerate(turn.text.split(" ")):
                 on_text(word if i == 0 else f" {word}")
         return turn
+
+
+def _is_query(content: Any) -> bool:
+    """A user message that asks something (ends in text), not one carrying only tool
+    results."""
+    if isinstance(content, str):
+        return True
+    return bool(content) and isinstance(content[-1], dict) and content[-1].get("type") == "text"

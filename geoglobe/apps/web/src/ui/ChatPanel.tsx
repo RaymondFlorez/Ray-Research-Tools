@@ -10,6 +10,7 @@ export function ChatPanel() {
   const messages = useChatStore((s) => s.messages);
   const busy = useChatStore((s) => s.busy);
   const send = useChatStore((s) => s.send);
+  const reset = useChatStore((s) => s.reset);
   const [input, setInput] = useState('');
 
   const submit = (e: React.FormEvent) => {
@@ -21,7 +22,21 @@ export function ChatPanel() {
 
   return (
     <section className="panel chat" data-testid="chat">
-      <h2>Ask the globe</h2>
+      <div className="chat-header">
+        <h2>Ask the globe</h2>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            className="chat-new"
+            onClick={reset}
+            disabled={busy}
+            data-testid="chat-new"
+            title="Start a new conversation"
+          >
+            New chat
+          </button>
+        )}
+      </div>
       <div className="chat-log">
         {messages.length === 0 && (
           <p className="chat-hint">

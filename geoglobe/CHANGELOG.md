@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **The agent sees the globe and remembers the conversation.** Each question carries a
+  compact summary of the scene (layers, camera, time, selection), so "make that layer
+  red" or "zoom in here" resolve to the right layer and place. Follow-up questions see
+  earlier ones for as long as the chat's socket is open. **New chat** starts over, and
+  very long conversations restart automatically with a notice.
+- Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
+  Clients that send only `{query}` keep working.
+
 ## v0.3.0 — 2026-12-21
 
 The agent moves to the current Claude models, streams its replies, and can use external
