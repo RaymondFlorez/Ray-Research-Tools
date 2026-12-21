@@ -172,8 +172,12 @@ and writes patches to it to change the view.
 
 ### 6.1 Model & loop
 
-- **Default models: Claude Opus 4.8** for planning/complex reasoning, **Claude Sonnet
-  4.6** for fast tool-loop turns. (Model IDs: `claude-opus-4-8`, `claude-sonnet-4-6`.)
+- **Default models: Claude Opus 5.6** for planning/complex reasoning, **Claude Sonnet
+  5.6** for fast tool-loop turns. (Model IDs: `claude-opus-5-6`, `claude-sonnet-5-6`.)
+  Adaptive thinking (always on for these models) with an explicit effort, server-side
+  refusal fallbacks, and an append-only history. Sonnet 5.6 can't read Opus 5.6's
+  thinking blocks, so the plan's reasoning doesn't carry into the tool loop. Set both to
+  the same model if that matters more than cost.
   Use the Anthropic Messages API with native **tool use**; stream tokens to the client.
 - **Pattern:** a plan → act → observe loop. The model receives the current Scene State
   summary + dataset catalog as context, then calls tools until it can answer or has

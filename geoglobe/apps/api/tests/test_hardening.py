@@ -114,8 +114,8 @@ def test_trace_records_tools_patches_usage_and_cost():
     orch = Orchestrator(
         llm=ScriptedLLMClient(turns=turns),
         gateway=build_gateway(InMemoryRepository()),
-        planner_model="claude-opus-4-8",
-        fast_model="claude-sonnet-4-6",
+        planner_model="claude-opus-5-6",
+        fast_model="claude-sonnet-5-6",
         max_turns=4,
     )
     recorder = TraceRecorder("fly somewhere")
@@ -130,8 +130,8 @@ def test_trace_records_tools_patches_usage_and_cost():
     assert "agent.request" in span_names and "tool" in span_names
     # Token + cost accounting (opus turn + sonnet turn).
     assert trace.input_tokens == 3000 and trace.output_tokens == 150
-    expected = estimate_cost("claude-opus-4-8", 1000, 100) + estimate_cost(
-        "claude-sonnet-4-6", 2000, 50
+    expected = estimate_cost("claude-opus-5-6", 1000, 100) + estimate_cost(
+        "claude-sonnet-5-6", 2000, 50
     )
     assert trace.cost_usd == pytest.approx(expected)
     # The stream surfaced a usage event before done.

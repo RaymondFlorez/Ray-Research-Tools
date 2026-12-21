@@ -79,7 +79,12 @@ def build_llm(settings: Settings) -> LLMClient:
         return DemoLLMClient()
     from .agent.llm import AnthropicLLMClient
 
-    return AnthropicLLMClient(api_key=settings.anthropic_api_key)
+    return AnthropicLLMClient(
+        api_key=settings.anthropic_api_key,
+        max_tokens=settings.agent_max_tokens,
+        effort=settings.agent_effort,
+        refusal_fallbacks=settings.agent_refusal_fallbacks,
+    )
 
 
 def create_app(repository: DataRepository | None = None) -> FastAPI:

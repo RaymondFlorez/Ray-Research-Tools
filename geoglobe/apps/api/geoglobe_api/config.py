@@ -28,9 +28,21 @@ class Settings(BaseSettings):
 
     # LLM agent (Step 7). API key resolved by the Anthropic SDK if unset here.
     anthropic_api_key: str | None = None
-    agent_planner_model: str = "claude-opus-4-8"
-    agent_fast_model: str = "claude-sonnet-4-6"
+    # The planner handles the first turn of each question; the fast model runs the tool
+    # loop after it. Claude Opus 5.6 needs 30-day data retention: under zero data
+    # retention use claude-opus-5-5. The fast model can't read the planner's thinking,
+    # so set both to the same model to keep the plan's reasoning across turns.
+    agent_planner_model: str = "claude-opus-5-6"
+    agent_fast_model: str = "claude-sonnet-5-6"
     agent_max_turns: int = 12
+    # Thinking depth (thinking is always on for the current models). Their API default
+    # is "medium"; raise for harder questions, lower for cheaper/faster turns.
+    agent_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    # Room for thinking + the reply in each turn (thinking counts toward the limit).
+    agent_max_tokens: int = 16000
+    # Server-side refusal fallbacks: a turn declined by a safety classifier is retried on
+    # a permitted fallback model within the same call. Claude API only.
+    agent_refusal_fallbacks: bool = True
     # "demo" swaps in a deterministic, key-free LLM (smoke tests, offline demos).
     agent_llm: Literal["anthropic", "demo"] = "anthropic"
 

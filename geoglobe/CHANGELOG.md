@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Agent runs on Claude Opus 5.6 (planning) and Claude Sonnet 5.6 (tool loop)**, up from
+  Opus 4.8 / Sonnet 4.6. Opus 5.6 requires 30-day data retention. Under zero data
+  retention, set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5`.
+- Effort is now explicit (`GEOGLOBE_AGENT_EFFORT`, default `medium`). `max_tokens` rose
+  to 16,000 because thinking, always on for these models, counts toward it.
+- **Refusal handling.** Server-side fallbacks (`fallbacks: "default"`) retry a turn
+  declined by a safety classifier on a permitted fallback model. A turn that still ends
+  in `refusal`, or is cut off at `max_tokens`, now ends the run with an explanation. Its
+  tool calls are never executed; before, they could run.
+- Tools run only when the model stops with `tool_use`.
+- **Cost estimates include prompt-cache reads and writes** and use the model that
+  actually served each turn (which a fallback can change). Traces record cache tokens.
+- Requires `anthropic>=2.24` (`agent` extra).
+
 ## v0.2.0 — 2026-12-21
 
 Semantic search, real sign-in, and shared state across API replicas. **Upgrading from

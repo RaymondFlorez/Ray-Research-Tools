@@ -33,6 +33,19 @@ class AgentEvent:
     data: dict[str, Any]
 
 
+# Stops that end the run with an explanation for the user.
+_STOP_NOTICES = {
+    "refusal": (
+        "\n\nAn automated safety check stopped this response, so nothing more was done. "
+        "Try rephrasing the request."
+    ),
+    "max_tokens": (
+        "\n\nThe response was cut off at the output limit before it finished. "
+        "Try a narrower request."
+    ),
+}
+
+
 class Orchestrator:
     def __init__(
         self,
@@ -61,8 +74,13 @@ class Orchestrator:
                 model=model, system=self._system, messages=messages, tools=self._tools
             )
             if recorder:
+                u = assistant.usage
                 recorder.record_usage(
-                    model, assistant.usage.input_tokens, assistant.usage.output_tokens
+                    assistant.model or model,
+                    u.input_tokens,
+                    u.output_tokens,
+                    cache_read_tokens=u.cache_read_input_tokens,
+                    cache_write_tokens=u.cache_creation_input_tokens,
                 )
 
             if assistant.text:
@@ -70,10 +88,16 @@ class Orchestrator:
 
             messages.append({"role": "assistant", "content": assistant.assistant_content})
 
-            if not assistant.tool_calls:
+            notice = _STOP_NOTICES.get(assistant.stop_reason)
+            if notice:
+                # A declined or truncated turn: its tool calls may be incomplete or must
+                # not run. End the run and say why instead of going silent.
+                yield AgentEvent("text", {"text": notice})
+            # Run tools only when the model stopped *to* call them.
+            if notice or assistant.stop_reason != "tool_use" or not assistant.tool_calls:
                 if recorder and turn_span:
                     recorder.end(turn_span)
-                break  # end_turn — the agent is done
+                break  # end_turn (or stopped) — the agent is done
 
             tool_results: list[dict[str, Any]] = []
             for call in assistant.tool_calls:

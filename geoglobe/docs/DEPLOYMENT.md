@@ -241,8 +241,11 @@ any environment, as does an OIDC issuer without an audience.
 | `GEOGLOBE_OIDC_DEFAULT_SCOPES`                        | `scene data rag`       | App scopes for every signed-in user                             |
 | `GEOGLOBE_AGENT_LLM`                                  | `anthropic`            | `demo` = deterministic, key-free (tests/demos)                  |
 | `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset                  | Falls back to the SDK's own env lookup                          |
-| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus / Sonnet          | Model routing for the agent                                     |
+| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus 5.6 / Sonnet 5.6  | Opus 5.6 needs 30-day data retention (ZDR: `claude-opus-5-5`)   |
 | `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                   | Agent loop cap                                                  |
+| `GEOGLOBE_AGENT_EFFORT`                               | `medium`               | Thinking depth: `low` … `max`                                   |
+| `GEOGLOBE_AGENT_MAX_TOKENS`                           | `16000`                | Per turn, thinking included                                     |
+| `GEOGLOBE_AGENT_REFUSAL_FALLBACKS`                    | `true`                 | Retry classifier-declined turns on a fallback model             |
 | `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                |
 | `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set |
 | `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it   |
