@@ -179,9 +179,15 @@ and writes patches to it to change the view.
   thinking blocks, so the plan's reasoning doesn't carry into the tool loop. Set both to
   the same model if that matters more than cost.
   Use the Anthropic Messages API with native **tool use**; stream tokens to the client.
-- **Pattern:** a plan → act → observe loop. The model receives the current Scene State
-  summary + dataset catalog as context, then calls tools until it can answer or has
-  mutated the scene to satisfy the request.
+- **Pattern:** a plan → act → observe loop. Each question carries a compact summary of
+  the client's Scene State (layer ids and sources, camera, time, selection) as a
+  `<scene>` block, and the model calls tools until it can answer or has mutated the
+  scene to satisfy the request.
+- **Conversations:** one agent WebSocket is one conversation; follow-up questions see
+  the earlier ones. The client keeps the socket open and "New chat" (or a `reset`
+  message) starts over. Every `tool_use` in the history gets a result, even when a run
+  is stopped, so a follow-up is never rejected. When a turn's prompt passes
+  ~200K tokens, the next question starts a fresh conversation (with a notice).
 - **Prompt-cache** the system prompt, tool definitions, and dataset catalog (they're
   stable) to cut cost/latency.
 

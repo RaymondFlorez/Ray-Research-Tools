@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { runAgentQuery } from '../data/agent';
+import { resetAgentConversation, runAgentQuery } from '../data/agent';
 import { resolveAgentOps } from '../data/agentPatch';
 import { useSceneStore } from './sceneStore';
 
@@ -12,10 +12,13 @@ export interface ChatStore {
   messages: ChatMessage[];
   busy: boolean;
   send: (query: string) => Promise<void>;
+  /** Clear the transcript and start a new agent conversation. */
+  reset: () => void;
 }
 
 /**
- * Chat with the map agent. Streams the agent's text into the transcript and applies its
+ * Chat with the map agent. The agent remembers the conversation (until `reset`) and gets
+ * the current scene with every question, so follow-ups like "make that layer red" work. Streams the agent's text into the transcript and applies its
  * scene patches to the Scene State store through the same validated `applyPatch` path
  * the UI uses — so an NL query and a manual panel edit are indistinguishable downstream.
  */
@@ -46,7 +49,8 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     let settled = '';
     let streaming = '';
     const prefix = () => settled + (afterToolLine ? '\n' : '');
-    await runAgentQuery(query, (event) => {
+    const scene = useSceneStore.getState().scene;
+    await runAgentQuery(query, scene, (event) => {
       if (event.type === 'text_delta' && event.data.text) {
         if (!streaming) settled = assistant.text;
         streaming += event.data.text;
@@ -77,11 +81,19 @@ export const useChatStore = create<ChatStore>((set, get) => ({
             },
           ],
         }));
+      } else if (event.type === 'notice' && event.data.message) {
+        set((s) => ({ messages: [...s.messages, { role: 'system', text: event.data.message! }] }));
       } else if (event.type === 'error' && event.data.message) {
         set((s) => ({ messages: [...s.messages, { role: 'system', text: event.data.message! }] }));
       }
     });
 
     set({ busy: false });
+  },
+
+  reset: () => {
+    if (get().busy) return;
+    resetAgentConversation();
+    set({ messages: [] });
   },
 }));

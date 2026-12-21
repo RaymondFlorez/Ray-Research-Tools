@@ -7,6 +7,7 @@ no network). `AnthropicLLMClient` is the production implementation.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -195,7 +196,8 @@ class ScriptedLLMClient:
         tools: list[dict[str, Any]],
         on_text: TextCallback | None = None,
     ) -> AssistantTurn:
-        self.calls.append({"model": model, "messages": messages})
+        # A snapshot: the orchestrator keeps appending to the same list.
+        self.calls.append({"model": model, "messages": copy.deepcopy(messages)})
         turn = self.turns[len(self.calls) - 1]
         if on_text and turn.text:
             on_text(turn.text)
