@@ -35,6 +35,10 @@ docker compose -f docker-compose.prod.yml up -d --build
 ./scripts/smoke-test.sh --no-build
 ```
 
+To run the **published release images** instead of building, set
+`GEOGLOBE_IMAGE_PREFIX=ghcr.io/raymondflorez/geoglobe-` and `GEOGLOBE_VERSION` in
+`.env`, then `docker compose -f docker-compose.prod.yml pull` and `up -d --no-build`.
+
 Startup order is enforced by health checks: `db` → `migrate` (applies migrations, then
 loads the demo dataset unless `GEOGLOBE_SEED_DEMO_DATA=false`) → `api` → `web`. Only `web`
 publishes a port (`WEB_PORT`, default 8080). Put a TLS-terminating reverse proxy or load
@@ -123,6 +127,23 @@ docker compose -f docker-compose.prod.yml up -d --build   # migrate runs before 
 ./scripts/smoke-test.sh --no-build
 ```
 
+With release images: bump `GEOGLOBE_VERSION` in `.env`, then `pull` and `up -d --no-build`.
+Read the version's CHANGELOG entry first. v0.2.0 switches production RAG to semantic
+embeddings, and an existing corpus needs a one-off `python -m geoglobe_api.rag.ingest
+--reindex` (see [Embeddings](#embeddings)).
+
+### Releasing
+
+Bump the version in `package.json` (all five), `apps/api/pyproject.toml`,
+`apps/api/geoglobe_api/__init__.py`, `.env.example` and `infra/k8s/kustomization.yaml`.
+Give `CHANGELOG.md` a `## v<version>` section, merge to `main`, then push a tag
+`geoglobe-v<version>`, or create it as a release in the GitHub UI on `main`. The
+**GeoGlobe release** workflow checks that the tag matches the version, builds the three
+images, runs the production smoke test against them, pushes them to
+`ghcr.io/<owner>/geoglobe-{web,api,db}` (version and `latest`) and creates the GitHub
+release from the CHANGELOG section. New GHCR packages start private. Make them public in
+the package settings, or give your cluster a pull secret.
+
 ### Scaling the API
 
 ```bash
@@ -143,16 +164,11 @@ no restart is needed, because the web pods proxy through a Service address.
 web (2 replicas), a demo-data seed Job and an ingress (ingress-nginx + cert-manager).
 
 ```bash
-# 1. Push images to your registry
-docker build -f apps/api/Dockerfile -t ghcr.io/<owner>/geoglobe-api:0.1.0 .
-docker build -f apps/web/Dockerfile -t ghcr.io/<owner>/geoglobe-web:0.1.0 .
-docker build -t ghcr.io/<owner>/geoglobe-db:0.1.0 infra/db
-docker push ...   # all three
-
-# 2. Point kustomize at them (edit the `images:` block, or):
+# 1. Images: the base uses the published release images (ghcr.io/raymondflorez/geoglobe-*).
+#    For your own builds, push them and repoint the `images:` block:
+#      docker build -f apps/api/Dockerfile -t <registry>/geoglobe-api:<tag> .   (and web, db)
+#      kustomize edit set image geoglobe/api=<registry>/geoglobe-api:<tag> ...
 cd infra/k8s
-kustomize edit set image geoglobe/api=ghcr.io/<owner>/geoglobe-api:0.1.0 \
-  geoglobe/web=ghcr.io/<owner>/geoglobe-web:0.1.0 geoglobe/db=ghcr.io/<owner>/geoglobe-db:0.1.0
 
 # 3. Secrets (gitignored), host, then apply
 cp secrets.env.example secrets.env && $EDITOR secrets.env

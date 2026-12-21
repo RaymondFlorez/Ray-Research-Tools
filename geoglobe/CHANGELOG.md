@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 — 2026-12-21
+
+Semantic search, real sign-in, and shared state across API replicas. **Upgrading from
+v0.1.0:** run `python -m geoglobe_api.migrate` (Compose and k8s do it for you), then
+`python -m geoglobe_api.rag.ingest --reindex` once to re-embed an existing corpus with
+the semantic model. Until then RAG answers 503 with that instruction.
+
+- **Project layout.** GeoGlobe moved into `geoglobe/` so it can share the repository with
+  other tools. Run all commands from there. CI only runs when `geoglobe/` changes.
+- **Release images.** Pushing a `geoglobe-v<version>` tag smoke tests the release images
+  and publishes them to `ghcr.io/<owner>/geoglobe-{web,api,db}` with a GitHub release.
+  The k8s base uses them by default. Compose can run them via `GEOGLOBE_IMAGE_PREFIX`.
 
 - **RAG on pgvector in production.** With a database configured, retrieval uses the
   shared, persistent `rag_chunks` store instead of a per-process in-memory index.

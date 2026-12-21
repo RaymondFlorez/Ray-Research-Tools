@@ -1,12 +1,13 @@
 """Contract tests for the Data Service API, run against the in-memory repository."""
 
+import geoglobe_api
 from fastapi.testclient import TestClient
 
 
 def test_health(client: TestClient) -> None:
     body = client.get("/health").json()
     assert body["status"] == "ok"
-    assert body["version"] == "0.1.0"
+    assert body["version"] == geoglobe_api.__version__
 
 
 def test_catalog_lists_earthquakes(client: TestClient) -> None:

@@ -135,3 +135,27 @@ def test_rag_reports_unavailable_on_mismatch(engine, monkeypatch):
 
     # Clean up for other tests: back to the default embedder.
     store.ensure_embedder(HashingEmbedder(256), reindex=True)
+
+
+def test_seed_survives_an_embedder_mismatch(engine, capsys):
+    """Upgrading v0.1.0 → v0.2.0 under Compose: the corpus was built by another embedder.
+    The migrate container's seed step must not fail (that would keep the API down); it
+    skips RAG seeding and says how to re-embed."""
+    from geoglobe_api.config import get_settings
+    from geoglobe_api.rag.embed import HashingEmbedder
+    from geoglobe_api.rag.ingest import load_documents
+    from geoglobe_api.rag.postgis_rag import PgVectorStore
+    from geoglobe_api.rag.service import DATA, RagService
+    from geoglobe_api.seed import seed
+
+    store = PgVectorStore(engine)
+    store.ensure_embedder(HashingEmbedder(64), reindex=True)
+    RagService(embedder=HashingEmbedder(64), store=store).ingest(load_documents(DATA))
+    get_settings.cache_clear()
+    try:
+        assert seed() > 0  # earthquakes still seeded
+        err = capsys.readouterr().err
+        assert "--reindex" in err
+        assert store.count() > 0  # the existing corpus is left alone
+    finally:
+        store.ensure_embedder(HashingEmbedder(256), reindex=True)

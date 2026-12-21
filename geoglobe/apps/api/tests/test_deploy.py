@@ -1,6 +1,8 @@
 """Step 12: typed production config, migrations bookkeeping, readiness, demo agent."""
 
 import pytest
+
+import geoglobe_api
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -41,7 +43,7 @@ def test_pending_skips_applied_and_refuses_edited_history():
 
 def test_health_and_ready():
     client = TestClient(create_app(repository=InMemoryRepository()))
-    assert client.get("/health").json()["version"] == "0.1.0"
+    assert client.get("/health").json()["version"] == geoglobe_api.__version__
     assert client.get("/ready").json() == {"status": "ready"}
 
 

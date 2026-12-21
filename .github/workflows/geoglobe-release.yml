@@ -1,0 +1,76 @@
+# Publish a GeoGlobe release: push a tag named geoglobe-v<version> (for example
+# geoglobe-v0.2.0, matching geoglobe/package.json). The workflow builds the three images,
+# runs the production smoke test against exactly those images, then pushes them to
+# GitHub Container Registry and creates the GitHub release from the CHANGELOG section.
+name: GeoGlobe release
+
+on:
+  push:
+    tags: ['geoglobe-v*']
+
+permissions:
+  contents: write # create the GitHub release
+  packages: write # push to ghcr.io
+
+defaults:
+  run:
+    working-directory: geoglobe
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the project version
+        run: |
+          version="${GITHUB_REF_NAME#geoglobe-v}"
+          declared="$(node -p "require('./package.json').version")"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match geoglobe/package.json version $declared"
+            exit 1
+          fi
+          grep -q "^## v$version" CHANGELOG.md || { echo "::error::CHANGELOG.md has no '## v$version' section"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      # Build locally under the release version, then smoke test the production stack
+      # (demo LLM, generated secrets). Only images that pass are pushed.
+      - name: Build and smoke test the release images
+        run: |
+          sed -e "s/^GEOGLOBE_VERSION=.*/GEOGLOBE_VERSION=$VERSION/" \
+              -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^GEOGLOBE_JWT_SECRET=$/GEOGLOBE_JWT_SECRET=$(openssl rand -hex 32)/" \
+              -e "s/^GEOGLOBE_AGENT_LLM=anthropic/GEOGLOBE_AGENT_LLM=demo/" \
+              .env.example > .env
+          ./scripts/smoke-test.sh --down
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push images
+        run: |
+          for name in web api db; do
+            for tag in "$VERSION" latest; do
+              docker tag "geoglobe/$name:$VERSION" "$REGISTRY/geoglobe-$name:$tag"
+              docker push "$REGISTRY/geoglobe-$name:$tag"
+            done
+          done
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Release notes: this version's CHANGELOG section, plus where the images are.
+          awk -v v="## v$VERSION" 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Images"
+            echo
+            for name in web api db; do echo "- \`$REGISTRY/geoglobe-$name:$VERSION\`"; done
+          } >> notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists (created in the GitHub UI); leaving its notes as written."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "GeoGlobe v$VERSION" --notes-file notes.md --verify-tag
+          fi

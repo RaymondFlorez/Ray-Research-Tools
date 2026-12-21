@@ -1,6 +1,4 @@
-# Ray-Research-Tools
-
-## GeoGlobe — 3‑D Earth globe with data layers + LLM querying
+# GeoGlobe — 3‑D Earth globe with data layers + LLM querying
 
 An interactive 3‑D globe that renders geospatial **data layers** and lets you **ask
 questions in natural language**. An LLM agent with data, RAG, action ("openClaw") and
@@ -8,8 +6,8 @@ MCP tools reads and changes the rendered scene. You can treat the globe as a **q
 visual database**: "show me earthquakes over magnitude 5 in the Pacific and fly there"
 becomes a filtered layer, a camera move, and an answer.
 
-**v0.1.0** · all 12 build steps in [docs/BUILD_PROMPTS.md](docs/BUILD_PROMPTS.md) are
-implemented.
+**v0.2.0** · all 12 build steps in [docs/BUILD_PROMPTS.md](docs/BUILD_PROMPTS.md) are
+implemented, plus semantic RAG and OIDC sign-in. See [CHANGELOG.md](CHANGELOG.md).
 
 ### What's in it
 

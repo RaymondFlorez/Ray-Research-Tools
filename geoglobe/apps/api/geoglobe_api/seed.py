@@ -8,6 +8,7 @@ Usage (with a running PostGIS from infra/docker-compose):
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
@@ -53,9 +54,15 @@ def seed() -> int:
 
     # The demo RAG corpus goes into pgvector alongside the demo dataset.
     from .rag.ingest import ingest_file
-    from .rag.service import DATA as RAG_DOCS
+    from .rag.service import DATA as RAG_DOCS, RagUnavailable
 
-    print(f"Seeded {ingest_file(RAG_DOCS)} RAG chunks")
+    try:
+        print(f"Seeded {ingest_file(RAG_DOCS)} RAG chunks")
+    except RagUnavailable as exc:
+        # The corpus was built by another embedder (e.g. upgrading from hashing to the
+        # semantic model). Seeding runs on every Compose start, inside the migrate step,
+        # so failing here would keep the API down. Re-embedding is the operator's call.
+        print(f"Skipped RAG seeding: {exc}", file=sys.stderr)
     return inserted
 
 
