@@ -20,11 +20,13 @@ replies. See [CHANGELOG.md](CHANGELOG.md).
 - **Data Service** (FastAPI): catalog, geo queries, guarded read-only SQL and MVT tiles.
   PostGIS in production, an in-memory backend for dev and tests, and Redis-cached query
   results.
-- **Agent:** a plan→act→observe loop on Claude, streamed over WebSocket. It has scene,
-  data, RAG (geo-tagged retrieval), action and MCP tools behind a scoped, rate-limited
-  gateway, with traces and token/cost accounting.
-- **Hardening:** JWT auth with per-tool scopes, a SQL guard, patch guard and output
-  truncation.
+- **Agent:** a plan→act→observe loop on Claude that streams its replies over WebSocket.
+  It sees the current scene and remembers the conversation, so follow-ups like "make
+  that layer red" work. Scene, data, RAG (geo-tagged retrieval), action and external
+  MCP-server tools sit behind a scoped, rate-limited gateway, with traces and
+  token/cost accounting.
+- **Hardening:** OIDC sign-in (PKCE) or operator tokens, per-tool and per-MCP-server
+  scopes, a SQL guard, patch guard and output truncation.
 - **Performance:** viewport-culled queries, zoom-based point decimation and a
   code-split bundle (69 kB gzip initial JS) with a CI-enforced budget.
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from geoglobe_api import main
@@ -140,3 +142,55 @@ def test_socket_keeps_the_conversation_until_reset(monkeypatch):
     assert len(llm.calls[1]["messages"]) == 3  # q1, one, q2
     # After the reset, q3 starts a fresh conversation.
     assert llm.calls[2]["messages"] == [{"role": "user", "content": [{"type": "text", "text": "q3"}]}]
+
+
+def test_tool_rate_limits_reset_for_each_question():
+    geocodes = [ToolCall(id=f"g{i}", name="geocode", input={"place": "tokyo"}) for i in range(20)]
+    calls_all = AssistantTurn(
+        text="",
+        tool_calls=geocodes,
+        assistant_content=[
+            {"type": "tool_use", "id": c.id, "name": c.name, "input": c.input} for c in geocodes
+        ],
+        stop_reason="tool_use",
+    )
+    orch, llm = _orch([calls_all, _text("done"), calls_all, _text("done again")])
+    list(orch.run("geocode tokyo twenty times"))
+    list(orch.run("and again"))  # 21st-40th geocode of the conversation, 1st-20th of this question
+    results = [b for b in llm.calls[3]["messages"][-1]["content"] if b.get("type") == "tool_result"]
+    assert len(results) == 20 and not any(r["is_error"] for r in results)
+
+
+def test_socket_stops_answering_once_the_token_expires(monkeypatch):
+    import time
+
+    from starlette.websockets import WebSocketDisconnect
+
+    from geoglobe_api import security
+    from geoglobe_api.config import get_settings
+
+    secret = "s" * 32
+    monkeypatch.setenv("GEOGLOBE_AUTH_REQUIRED", "true")
+    monkeypatch.setenv("GEOGLOBE_JWT_SECRET", secret)
+    monkeypatch.setenv("GEOGLOBE_AGENT_LLM", "demo")
+    get_settings.cache_clear()
+    try:
+        now = time.time()
+        token = security.sign_jwt({"sub": "alice", "scope": "scene data", "exp": now + 60}, secret)
+        client = TestClient(main.create_app(repository=InMemoryRepository()))
+        with client.websocket_connect("/ws/agent") as ws:
+            ws.send_json({"type": "auth", "token": token})
+            assert ws.receive_json()["type"] == "ready"
+            ws.send_json({"query": "first"})
+            while (event := ws.receive_json())["type"] != "done":
+                assert event["type"] != "error", event
+
+            monkeypatch.setattr(security.time, "time", lambda: now + 120)
+            ws.send_json({"query": "second"})
+            event = ws.receive_json()
+            assert event["type"] == "error" and event["data"]["status"] == 401
+            with pytest.raises(WebSocketDisconnect) as closed:
+                ws.receive_json()
+            assert closed.value.code == 1008
+    finally:
+        get_settings.cache_clear()

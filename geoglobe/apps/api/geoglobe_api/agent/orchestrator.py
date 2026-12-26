@@ -179,6 +179,7 @@ class Orchestrator:
                 {"message": "The conversation got long, so this question starts a new one."},
             )
 
+        self._gateway.begin_request()
         content: list[dict[str, Any]] = []
         if scene:
             content.append({"type": "text", "text": f"<scene>{scene_summary(scene)}</scene>"})
