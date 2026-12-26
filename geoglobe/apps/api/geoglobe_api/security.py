@@ -43,6 +43,12 @@ WS_AUTH_TIMEOUT_S = 10.0
 class AuthContext:
     subject: str
     scopes: set[str]
+    # The token's `exp` (Unix time). A long-lived connection such as the agent socket
+    # must stop honouring the token after this. None: no expiry (auth disabled).
+    expires_at: float | None = None
+
+    def expired(self, now: float | None = None) -> bool:
+        return self.expires_at is not None and (now or time.time()) >= self.expires_at
 
 
 class JwtError(ValueError):
@@ -158,7 +164,9 @@ def _context_from_token(token: str, settings: Settings) -> AuthContext:
             raise JwtError("operator tokens are not enabled (no GEOGLOBE_JWT_SECRET)")
         claims = verify_jwt(token, settings.jwt_secret, settings.jwt_audience)
         return AuthContext(
-            subject=str(claims.get("sub", "unknown")), scopes=scopes_from_claims(claims)
+            subject=str(claims.get("sub", "unknown")),
+            scopes=scopes_from_claims(claims),
+            expires_at=_exp(claims),
         )
     if not settings.oidc_issuer:
         raise JwtError("unsupported token: OIDC sign-in is not configured")
@@ -169,8 +177,15 @@ def _context_from_token(token: str, settings: Settings) -> AuthContext:
     except OidcError as exc:
         raise JwtError(str(exc)) from exc
     return AuthContext(
-        subject=str(claims["sub"]), scopes=oidc_scopes(claims, settings.oidc_default_scopes)
+        subject=str(claims["sub"]),
+        scopes=oidc_scopes(claims, settings.oidc_default_scopes),
+        expires_at=_exp(claims),
     )
+
+
+def _exp(claims: dict) -> float | None:
+    exp = claims.get("exp")
+    return float(exp) if isinstance(exp, int | float) else None
 
 
 def require_auth(

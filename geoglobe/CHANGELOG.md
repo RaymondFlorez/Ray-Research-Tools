@@ -9,6 +9,11 @@
   very long conversations restart automatically with a notice.
 - Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
   Clients that send only `{query}` keep working.
+- **Fix: tool limits are per question again.** With a whole conversation on one socket,
+  limits such as 20 web fetches applied to the entire chat instead of each question.
+- **Fix: an open chat stops at token expiry.** The agent socket checked the token only
+  when it opened, so a tab left open kept working after the token expired. Questions
+  after `exp` now get a 401 and the socket closes; the browser asks to sign in again.
 
 ## v0.3.0 — 2026-12-21
 

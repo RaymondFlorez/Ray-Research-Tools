@@ -296,6 +296,16 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
                 query = payload.get("query", "")
                 if not isinstance(query, str) or not query:
                     continue
+                if auth.expired():
+                    # The socket outlives the token it was opened with; stop at expiry.
+                    await ws.send_json(
+                        {
+                            "type": "error",
+                            "data": {"message": "session expired: sign in again", "status": 401},
+                        }
+                    )
+                    await ws.close(code=1008)
+                    return
                 scene = payload.get("scene")
                 await _stream_agent_run(
                     ws, orchestrator, query, stop, scene if isinstance(scene, dict) else None

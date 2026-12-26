@@ -32,6 +32,7 @@ class RegisteredTool:
     category: Category
     scopes: set[str]
     handler: Callable[[dict[str, Any]], ToolOutcome]
+    # Most calls allowed per question (see ToolGateway.begin_request).
     rate_limit: int | None = None
 
 
@@ -47,6 +48,11 @@ class ToolGateway:
         self._granted = granted_scopes
         self._tools: dict[str, RegisteredTool] = {}
         self._calls: dict[str, int] = {}
+
+    def begin_request(self) -> None:
+        """Start a new question: rate limits count calls per question, so a long
+        conversation on one socket doesn't use up a tool for good."""
+        self._calls = {}
 
     def register(self, tool: RegisteredTool) -> None:
         self._tools[tool.name] = tool
