@@ -69,7 +69,8 @@ class AnthropicLLMClient:
     - Adaptive thinking with an explicit effort: on the current models thinking is always
       on and effort is the depth control (their default is `medium`; set it explicitly).
     - `max_tokens` leaves room for thinking, which counts toward the limit.
-    - Prompt-caches the stable prefix (tool definitions + system), ARCHITECTURE §6.1.
+    - Prompt-caches the stable prefix (tool definitions + system) with explicit markers,
+      and the growing conversation with top-level automatic caching, ARCHITECTURE §6.1.
     - Server-side refusal fallbacks (`fallbacks: "default"`): if a safety classifier
       declines a turn, the API retries it on a permitted fallback model inside the same
       call. Turn off with GEOGLOBE_AGENT_REFUSAL_FALLBACKS=false.
@@ -120,6 +121,12 @@ class AnthropicLLMClient:
             "system": cached_system,
             "tools": cached_tools,
             "messages": messages,
+            # Automatic caching for the conversation itself: the breakpoint moves to the
+            # end of the history on each request, so a tool loop or a follow-up question
+            # reads the earlier turns from cache instead of paying for them again. The
+            # explicit marker on the system prompt above keeps the static prefix cached
+            # whatever happens in `messages`.
+            "cache_control": {"type": "ephemeral"},
         }
         if self._refusal_fallbacks:
             request["betas"] = [REFUSAL_FALLBACK_BETA]

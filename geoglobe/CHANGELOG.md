@@ -9,6 +9,12 @@
   very long conversations restart automatically with a notice.
 - Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
   Clients that send only `{query}` keep working.
+- **Question limits per user.** Each agent question costs model tokens; by default a
+  user may ask 10 a minute and 500 a day (`GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` /
+  `..._PER_DAY`, 0 = off). Over the limit the chat says when to try again. Counts are
+  shared across API replicas through Redis when it is configured.
+- **Lower cost for conversations and tool loops.** Requests now also use automatic
+  prompt caching, so earlier turns are read from cache instead of billed again.
 - **Fix: tool limits are per question again.** With a whole conversation on one socket,
   limits such as 20 web fetches applied to the entire chat instead of each question.
 - **Fix: an open chat stops at token expiry.** The agent socket checked the token only

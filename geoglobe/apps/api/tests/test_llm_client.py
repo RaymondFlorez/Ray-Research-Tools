@@ -110,6 +110,8 @@ def test_request_uses_adaptive_thinking_explicit_effort_and_fallbacks():
     assert req["tools"][-1]["cache_control"] == {"type": "ephemeral"}
     assert req["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert "cache_control" not in TOOLS[-1] and "cache_control" not in SYSTEM[-1]
+    # ...and the conversation is cached automatically (3 of the 4 breakpoint slots).
+    assert req["cache_control"] == {"type": "ephemeral"}
 
     # Every block (the empty thinking block included) is kept for the next turn.
     assert [b["type"] for b in turn.assistant_content] == ["thinking", "text", "tool_use"]

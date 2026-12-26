@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     agent_refusal_fallbacks: bool = True
     # "demo" swaps in a deterministic, key-free LLM (smoke tests, offline demos).
     agent_llm: Literal["anthropic", "demo"] = "anthropic"
+    # Agent questions each user may ask (each costs model tokens); 0 turns a limit off.
+    # Counted per signed-in subject, shared across replicas through Redis when it is set.
+    # With auth disabled everyone counts as one user, so these cap the whole deployment.
+    agent_questions_per_minute: int = Field(default=10, ge=0)
+    agent_questions_per_day: int = Field(default=500, ge=0)
     # External MCP servers, as JSON: [{"name": "weather", "url": "https://.../mcp",
     # "headers": {"Authorization": "Bearer ..."}}]. Needs the `agent` extra.
     mcp_servers: list[McpServer] = Field(default_factory=list)
