@@ -52,3 +52,18 @@ def test_trace_store_is_shared_and_bounded(flushed):
     assert [t["query"] for t in listed] == ["q3", "q2", "q1"]  # newest first, bounded
     assert replica_b.get(ids[0]) is None  # evicted
     assert replica_b.get(ids[3])["tool_calls"][0]["name"] == "fly_to"
+
+
+def test_question_quota_is_shared_across_replicas(flushed):
+    from geoglobe_api.quota import RedisQuota
+
+    now = [1_000_040.0]
+    replica_a = RedisQuota(URL, clock=lambda: now[0])  # type: ignore[arg-type]
+    replica_b = RedisQuota(URL, clock=lambda: now[0])  # type: ignore[arg-type]
+    assert replica_a.hit("agent:alice", 2, 60).allowed
+    assert replica_b.hit("agent:alice", 2, 60).allowed
+    refused = replica_a.hit("agent:alice", 2, 60)
+    assert not refused.allowed and refused.retry_after_s == 40
+    assert replica_b.hit("agent:bob", 2, 60).allowed
+    now[0] += 41
+    assert replica_b.hit("agent:alice", 2, 60).allowed

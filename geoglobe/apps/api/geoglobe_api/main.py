@@ -24,6 +24,7 @@ from .models import (
     SqlQueryRequest,
     SqlQueryResponse,
 )
+from .quota import QuotaCounter, build_quota, check_question_quota
 from .rag import RagService, RagUnavailable, build_rag_service
 from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
 from .security import AuthContext, AuthUnavailable, JwtError, authenticate_ws, require_auth
@@ -34,6 +35,7 @@ from .tracing import TraceRecorder, TraceStore, build_trace_store
 _rag_singleton: RagService | None = None
 _trace_store: TraceStore | None = None
 _cache: CacheBackend | None = None
+_quota: QuotaCounter | None = None
 
 
 def get_cache() -> CacheBackend:
@@ -41,6 +43,13 @@ def get_cache() -> CacheBackend:
     if _cache is None:
         _cache = build_cache(get_settings().redis_url)
     return _cache
+
+
+def get_quota() -> QuotaCounter:
+    global _quota
+    if _quota is None:
+        _quota = build_quota(get_settings().redis_url)
+    return _quota
 
 
 def get_rag() -> RagService:
@@ -306,6 +315,16 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
                     )
                     await ws.close(code=1008)
                     return
+                limited = await asyncio.to_thread(
+                    check_question_quota,
+                    get_quota(),
+                    auth.subject,
+                    settings.agent_questions_per_minute,
+                    settings.agent_questions_per_day,
+                )
+                if limited:
+                    await ws.send_json({"type": "error", "data": {"message": limited, "status": 429}})
+                    continue
                 scene = payload.get("scene")
                 await _stream_agent_run(
                     ws, orchestrator, query, stop, scene if isinstance(scene, dict) else None

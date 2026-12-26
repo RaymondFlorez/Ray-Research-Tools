@@ -188,8 +188,11 @@ and writes patches to it to change the view.
   message) starts over. Every `tool_use` in the history gets a result, even when a run
   is stopped, so a follow-up is never rejected. When a turn's prompt passes
   ~200K tokens, the next question starts a fresh conversation (with a notice).
-- **Prompt-cache** the system prompt, tool definitions, and dataset catalog (they're
-  stable) to cut cost/latency.
+- **Prompt-cache** the system prompt and tool definitions (explicit breakpoint; they're
+  stable) and the growing conversation (top-level automatic caching), so tool loops and
+  follow-up questions read earlier turns from cache.
+- **Quotas:** each user may ask a limited number of questions per minute and per day
+  (fixed windows, shared through Redis), since every question costs model tokens.
 
 ### 6.2 Tool categories
 
