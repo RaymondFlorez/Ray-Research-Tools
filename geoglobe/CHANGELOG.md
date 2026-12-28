@@ -60,6 +60,13 @@ a day per user); raise them or set them to 0 if that's too tight.
   shared across API replicas through Redis when it is configured.
 - **Lower cost for conversations and tool loops.** Requests now also use automatic
   prompt caching, so earlier turns are read from cache instead of billed again.
+- **Fix: `web_fetch` could be redirected anywhere.** Only the first URL was checked
+  against the allow-list; redirects were followed to any host, so an open redirect on
+  an allowed site could reach internal services such as cloud metadata. Every hop is
+  now checked, at most 5 redirects are followed, only default ports are allowed, and
+  hosts resolving to private, loopback or link-local addresses are refused (unless an
+  outbound proxy carries the request). The allow-list is configurable:
+  `GEOGLOBE_ACTION_ALLOWED_DOMAINS`.
 - **Fix: users could read each other's agent traces.** `/traces` returned every trace,
   questions and tool inputs included, to any signed-in user. Traces now record who
   asked; users see their own, and the new `traces` scope (for operators, never a

@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     # With auth disabled everyone counts as one user, so these cap the whole deployment.
     agent_questions_per_minute: int = Field(default=10, ge=0)
     agent_questions_per_day: int = Field(default=500, ge=0)
+    # Hosts the agent's web_fetch may read (a domain also allows its subdomains), as JSON.
+    # Redirects are checked against it too, and internal addresses are always refused.
+    action_allowed_domains: list[str] = Field(
+        default_factory=lambda: ["example.com", "wikipedia.org", "usgs.gov"]
+    )
     # External MCP servers, as JSON: [{"name": "weather", "url": "https://.../mcp",
     # "headers": {"Authorization": "Bearer ..."}}]. Needs the `agent` extra.
     mcp_servers: list[McpServer] = Field(default_factory=list)
