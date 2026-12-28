@@ -70,6 +70,7 @@ def test_demo_llm_runs_an_nl_query_end_to_end(monkeypatch):
                     if event["type"] == "done":
                         break
                 assert "patch" in types
+                assert types.index("progress") < types.index("tool_use")
                 assert types.index("text_delta") < types.index("text")
                 assert len(texts) == 2
     finally:

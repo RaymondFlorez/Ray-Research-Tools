@@ -9,6 +9,11 @@
   very long conversations restart automatically with a notice.
 - Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
   Clients that send only `{query}` keep working.
+- **Progress notes between tool calls.** On Claude Opus 5.6 and Sonnet 5.6 the notes the
+  agent writes between tool calls ("Found the dataset; adding it as a layer.") come
+  back empty unless requested, so the chat went quiet during long tool runs. The agent
+  now requests them (`thinking.display: "updates"`, beta) and the chat shows each one
+  before its tool line. Turn off with `GEOGLOBE_AGENT_PROGRESS_UPDATES=false`.
 - **Question limits per user.** Each agent question costs model tokens; by default a
   user may ask 10 a minute and 500 a day (`GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` /
   `..._PER_DAY`, 0 = off). Over the limit the chat says when to try again. Counts are

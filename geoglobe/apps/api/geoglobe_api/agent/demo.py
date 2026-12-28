@@ -17,7 +17,12 @@ from .llm import AssistantTurn, TextCallback, ToolCall, Usage
 _TOOL_TURN = AssistantTurn(
     text="Pulling up earthquakes of magnitude 5+ around the Pacific.",
     tool_calls=[
-        ToolCall(id="demo-1", name="get_catalog", input={}),
+        ToolCall(
+            id="demo-1",
+            name="get_catalog",
+            input={},
+            note="Checking which datasets are available.",
+        ),
         ToolCall(
             id="demo-2",
             name="add_layer",

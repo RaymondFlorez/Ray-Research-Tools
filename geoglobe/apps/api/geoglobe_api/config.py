@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # Server-side refusal fallbacks: a turn declined by a safety classifier is retried on
     # a permitted fallback model within the same call. Claude API only.
     agent_refusal_fallbacks: bool = True
+    # Show the model's short progress notes between tool calls in the chat (beta
+    # `thinking.display: "updates"`). Claude API only, like the fallbacks.
+    agent_progress_updates: bool = True
     # "demo" swaps in a deterministic, key-free LLM (smoke tests, offline demos).
     agent_llm: Literal["anthropic", "demo"] = "anthropic"
     # Agent questions each user may ask (each costs model tokens); 0 turns a limit off.

@@ -14,6 +14,7 @@ export interface AgentEvent {
     | 'ready'
     | 'text_delta'
     | 'text'
+    | 'progress'
     | 'tool_use'
     | 'patch'
     | 'tool_result'
