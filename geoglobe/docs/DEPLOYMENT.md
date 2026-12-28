@@ -101,9 +101,9 @@ docker compose -f docker-compose.prod.yml exec api \
 
 Opening the link stores the token in the tab's `sessionStorage` and removes it from the
 address bar. The token travels in the URL fragment, so it never reaches servers or logs.
-The scopes are `scene`, `data`, `rag`, `action` (web fetch/geocode) and `mcp` (every
-MCP server; `mcp:<server>` for one). Leave out `action` and `mcp` unless the user needs
-them.
+The scopes are `scene`, `data`, `rag`, `action` (web fetch/geocode), `mcp` (every
+MCP server; `mcp:<server>` for one) and `traces` (read every user's agent traces, for
+operators). Leave out `action`, `mcp` and `traces` unless the user needs them.
 
 The agent WebSocket receives the token in its first message, never in the URL, so
 tokens stay out of nginx and API access logs.
@@ -367,7 +367,9 @@ GEOGLOBE_MCP_SERVERS='[{"name": "weather", "url": "https://weather.example.com/m
   Redis is a cache only and needs no backup.
 - **Embeddings** are local and English-tuned (bge-small). For other languages, build
   with a multilingual fastembed model and run `--reindex`.
-- **Traces** (`/traces`) go to a Redis list shared by all replicas whenever
+- **Traces** (`/traces`) hold each question and its tool inputs, so users see only
+  their own; a token with the `traces` scope sees everyone's. They go to a Redis list
+  shared by all replicas whenever
   `GEOGLOBE_REDIS_URL` is set (Compose and the k8s base both set it). The list keeps
   the last `GEOGLOBE_TRACE_BUFFER_SIZE` traces and is lost if Redis restarts. For
   long-term history, ship traces to a log or trace backend. Without Redis, each process

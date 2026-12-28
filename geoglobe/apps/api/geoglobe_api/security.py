@@ -28,7 +28,8 @@ from fastapi import Depends, Header, HTTPException, WebSocket
 from .config import Settings, get_settings
 from .oidc import OidcError, OidcUnavailable, OidcVerifier
 
-ALL_SCOPES = {"scene", "data", "rag", "action", "mcp"}
+ALL_SCOPES = {"scene", "data", "rag", "action", "mcp", "traces"}
+# `traces` is for operators: it reads every user's agent traces (questions included).
 # `mcp` grants every configured MCP server; `mcp:<server>` grants just that one.
 _MCP_SERVER_SCOPE = re.compile(r"^mcp:[a-z0-9][a-z0-9_-]{0,31}$")
 

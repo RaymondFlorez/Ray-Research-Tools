@@ -238,17 +238,21 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             ]
         )
 
+    def _may_read(trace: dict, auth: AuthContext) -> bool:
+        # A trace holds the user's question and tool inputs: only its owner, or an
+        # operator with the `traces` scope, may read it.
+        return "traces" in auth.scopes or trace.get("subject") == auth.subject
+
     @app.get("/traces")
-    def list_traces(
-        _auth: AuthContext = Depends(require_auth),
-    ) -> list[dict]:
-        """Recent NL-query traces: tool calls, patches, spans, tokens, cost. Replayable."""
-        return get_trace_store().list()
+    def list_traces(auth: AuthContext = Depends(require_auth)) -> list[dict]:
+        """Recent NL-query traces: tool calls, patches, spans, tokens, cost. Replayable.
+        Your own, or everyone's with the `traces` scope."""
+        return [t for t in get_trace_store().list() if _may_read(t, auth)]
 
     @app.get("/traces/{trace_id}")
-    def get_trace(trace_id: str, _auth: AuthContext = Depends(require_auth)) -> dict:
+    def get_trace(trace_id: str, auth: AuthContext = Depends(require_auth)) -> dict:
         trace = get_trace_store().get(trace_id)
-        if trace is None:
+        if trace is None or not _may_read(trace, auth):  # 404 either way: no probing
             raise HTTPException(status_code=404, detail="trace not found")
         return trace
 
@@ -328,7 +332,12 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
                     continue
                 scene = payload.get("scene")
                 await _stream_agent_run(
-                    ws, orchestrator, query, stop, scene if isinstance(scene, dict) else None
+                    ws,
+                    orchestrator,
+                    query,
+                    stop,
+                    scene if isinstance(scene, dict) else None,
+                    subject=auth.subject,
                 )
         except WebSocketDisconnect:
             stop.set()  # a run still in its worker thread ends at its next step
@@ -346,6 +355,7 @@ async def _stream_agent_run(
     query: str,
     stop: threading.Event,
     scene: dict | None = None,
+    subject: str | None = None,
 ) -> None:
     """Run one agent query in a worker thread and forward its events to the socket.
 
@@ -361,7 +371,7 @@ async def _stream_agent_run(
         loop.call_soon_threadsafe(queue.put_nowait, event)
 
     def work() -> None:
-        recorder = TraceRecorder(query)
+        recorder = TraceRecorder(query, subject=subject)
         try:
             for event in orchestrator.run(
                 query,

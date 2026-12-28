@@ -37,7 +37,7 @@ export function ChatPanel() {
           </button>
         )}
       </div>
-      <div className="chat-log">
+      <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">
         {messages.length === 0 && (
           <p className="chat-hint">
             e.g. “show me earthquakes over magnitude 5 in the Pacific and fly there”

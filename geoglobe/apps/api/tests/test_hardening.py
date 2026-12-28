@@ -250,3 +250,42 @@ def test_trace_by_id_endpoint():
     get_trace_store().add(rec.finish())
     assert client.get(f"/traces/{rec.trace.id}").json()["query"] == "lookup me"
     assert client.get("/traces/nope").status_code == 404
+
+
+def test_users_only_see_their_own_traces(monkeypatch):
+    from geoglobe_api.config import get_settings
+    from geoglobe_api.main import get_trace_store
+
+    monkeypatch.setenv("GEOGLOBE_AUTH_REQUIRED", "true")
+    monkeypatch.setenv("GEOGLOBE_JWT_SECRET", SECRET)
+    monkeypatch.setenv("GEOGLOBE_AGENT_LLM", "demo")
+    get_settings.cache_clear()
+    try:
+        client = TestClient(create_app(repository=InMemoryRepository()))
+
+        def token(sub: str, scope: str) -> str:
+            return sign_jwt({"sub": sub, "scope": scope, "exp": time.time() + 60}, SECRET)
+
+        def headers(sub: str, scope: str = "scene data") -> dict:
+            return {"Authorization": f"Bearer {token(sub, scope)}"}
+
+        # Alice asks through the agent socket; her trace records her as its subject.
+        with client.websocket_connect("/ws/agent") as ws:
+            ws.send_json({"type": "auth", "token": token("alice", "scene data")})
+            assert ws.receive_json()["type"] == "ready"
+            ws.send_json({"query": "alice's private question"})
+            while ws.receive_json()["type"] != "done":
+                pass
+        bob = TraceRecorder("bob's question", subject="bob")
+        get_trace_store().add(bob.finish())
+
+        mine = client.get("/traces", headers=headers("alice")).json()
+        assert [t["query"] for t in mine] == ["alice's private question"]
+        assert mine[0]["subject"] == "alice"
+        assert client.get(f"/traces/{bob.trace.id}", headers=headers("alice")).status_code == 404
+        assert client.get(f"/traces/{bob.trace.id}", headers=headers("bob")).status_code == 200
+
+        everyone = client.get("/traces", headers=headers("ops", "traces")).json()
+        assert {t["subject"] for t in everyone} >= {"alice", "bob"}
+    finally:
+        get_settings.cache_clear()
