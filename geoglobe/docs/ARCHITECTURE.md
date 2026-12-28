@@ -227,7 +227,10 @@ whether a tool is internal, an action tool, or remote MCP.
 ### 6.4 Safety / guardrails
 
 - Read-only DB role + statement timeout + row caps for SQL/geo tools.
-- Domain allow-list + size caps for action/web tools.
+- Domain allow-list + size caps for action/web tools. The allow-list is re-checked on
+  every redirect, only default ports are allowed, and hosts that resolve to private,
+  loopback or link-local addresses are refused (SSRF), unless an outbound proxy
+  carries the request.
 - Scene mutations are **patches the client validates** against a schema before
   applying — the model can't push arbitrary JS.
 - Full **trace log**: every NL query → ordered tool calls → patches, replayable.

@@ -251,6 +251,7 @@ any environment, as does an OIDC issuer without an audience.
 | `GEOGLOBE_AGENT_REFUSAL_FALLBACKS`                    | `true`                 | Retry classifier-declined turns on a fallback model             |
 | `GEOGLOBE_AGENT_PROGRESS_UPDATES`                     | `true`                 | Show the agent's notes between tool calls (beta; Claude API)    |
 | `GEOGLOBE_MCP_SERVERS`                                | `[]`                   | External MCP servers (JSON); see "MCP servers" below            |
+| `GEOGLOBE_ACTION_ALLOWED_DOMAINS`                     | example/wikipedia/usgs | Hosts `web_fetch` may read (JSON list; subdomains included)     |
 | `GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` / `..._PER_DAY` | `10` / `500`           | Per signed-in user (0 = off); shared via Redis when set         |
 | `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                |
 | `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set |

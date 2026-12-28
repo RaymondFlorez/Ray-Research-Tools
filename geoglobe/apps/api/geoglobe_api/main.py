@@ -8,6 +8,7 @@ import threading
 from fastapi import Depends, FastAPI, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from .agent.action import ActionConfig
 from .agent.gateway import build_gateway
 from .agent.llm import LLMClient
 from .agent.mcp import MCPConnection
@@ -290,6 +291,9 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             repo,
             rag=get_rag(),
             mcp_connections=get_mcp_connections(),
+            action_config=ActionConfig(
+                allowed_domains=[d.lower().strip(".") for d in settings.action_allowed_domains]
+            ),
             granted_scopes=auth.scopes,
         )
         orchestrator = Orchestrator(
