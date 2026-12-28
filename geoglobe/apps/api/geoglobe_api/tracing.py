@@ -71,6 +71,9 @@ class Trace:
     id: str
     query: str
     started_at: float
+    # Who asked (the token's subject). Traces hold the question and tool inputs, so
+    # users see only their own; the `traces` scope sees everyone's.
+    subject: str | None = None
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
     patches: list[dict[str, Any]] = field(default_factory=list)
     spans: list[Span] = field(default_factory=list)
@@ -93,8 +96,10 @@ class Trace:
 class TraceRecorder:
     """Accumulates one Trace as the agent runs."""
 
-    def __init__(self, query: str) -> None:
-        self.trace = Trace(id=uuid.uuid4().hex[:12], query=query, started_at=time.time())
+    def __init__(self, query: str, subject: str | None = None) -> None:
+        self.trace = Trace(
+            id=uuid.uuid4().hex[:12], query=query, started_at=time.time(), subject=subject
+        )
 
     def span(self, name: str, **attributes: Any) -> Span:
         s = Span(name=name, start=time.time(), attributes=dict(attributes))

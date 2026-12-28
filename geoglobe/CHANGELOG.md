@@ -1,37 +1,15 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 — 2026-12-28
 
-- **The agent sees the globe and remembers the conversation.** Each question carries a
-  compact summary of the scene (layers, camera, time, selection), so "make that layer
-  red" or "zoom in here" resolve to the right layer and place. Follow-up questions see
-  earlier ones for as long as the chat's socket is open. **New chat** starts over, and
-  very long conversations restart automatically with a notice.
-- Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
-  Clients that send only `{query}` keep working.
-- **Progress notes between tool calls.** On Claude Opus 5.6 and Sonnet 5.6 the notes the
-  agent writes between tool calls ("Found the dataset; adding it as a layer.") come
-  back empty unless requested, so the chat went quiet during long tool runs. The agent
-  now requests them (`thinking.display: "updates"`, beta) and the chat shows each one
-  before its tool line. Turn off with `GEOGLOBE_AGENT_PROGRESS_UPDATES=false`.
-- **Question limits per user.** Each agent question costs model tokens; by default a
-  user may ask 10 a minute and 500 a day (`GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` /
-  `..._PER_DAY`, 0 = off). Over the limit the chat says when to try again. Counts are
-  shared across API replicas through Redis when it is configured.
-- **Lower cost for conversations and tool loops.** Requests now also use automatic
-  prompt caching, so earlier turns are read from cache instead of billed again.
-- **Fix: tool limits are per question again.** With a whole conversation on one socket,
-  limits such as 20 web fetches applied to the entire chat instead of each question.
-- **Fix: an open chat stops at token expiry.** The agent socket checked the token only
-  when it opened, so a tab left open kept working after the token expired. Questions
-  after `exp` now get a 401 and the socket closes; the browser asks to sign in again.
-
-## v0.3.0 — 2026-12-21
-
-The agent moves to the current Claude models, streams its replies, and can use external
-MCP servers. **Upgrading from v0.2.0:** no database changes. Under zero data retention,
-set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5` (Opus 5.6 needs 30-day retention).
-Source installs need the `agent` extra's new minimums (`anthropic>=2.24`, `mcp>=2.4`).
+The agent moves to the current Claude models, streams its replies and progress notes,
+sees the globe and remembers the conversation, and can use external MCP servers. Each
+user gets a question quota. **Upgrading from v0.2.0:** no database changes. Under zero
+data retention, set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5` (Opus 5.6 needs
+30-day retention). Source installs need the `agent` extra's new minimums
+(`anthropic>=2.24`, `mcp>=2.4`). `/traces` now shows users only their own traces; give
+operators the new `traces` scope. Question limits are on by default (10 a minute, 500
+a day per user); raise them or set them to 0 if that's too tight.
 
 - **Agent runs on Claude Opus 5.6 (planning) and Claude Sonnet 5.6 (tool loop)**, up from
   Opus 4.8 / Sonnet 4.6. Opus 5.6 requires 30-day data retention. Under zero data
@@ -64,6 +42,34 @@ Source installs need the `agent` extra's new minimums (`anthropic>=2.24`, `mcp>=
 - **Fix: the turn after a refusal fallback.** Fallback blocks were replayed with the
   Python field name `from_`, which the API rejects. After a mid-output fallback, the
   declined partial's thinking and tool calls are no longer replayed or run.
+- **The agent sees the globe and remembers the conversation.** Each question carries a
+  compact summary of the scene (layers, camera, time, selection), so "make that layer
+  red" or "zoom in here" resolve to the right layer and place. Follow-up questions see
+  earlier ones for as long as the chat's socket is open. **New chat** starts over, and
+  very long conversations restart automatically with a notice.
+- Socket protocol: `{query, scene?}` and `{type: "reset"}` in; a new `notice` event out.
+  Clients that send only `{query}` keep working.
+- **Progress notes between tool calls.** On Claude Opus 5.6 and Sonnet 5.6 the notes the
+  agent writes between tool calls ("Found the dataset; adding it as a layer.") come
+  back empty unless requested, so the chat went quiet during long tool runs. The agent
+  now requests them (`thinking.display: "updates"`, beta) and the chat shows each one
+  before its tool line. Turn off with `GEOGLOBE_AGENT_PROGRESS_UPDATES=false`.
+- **Question limits per user.** Each agent question costs model tokens; by default a
+  user may ask 10 a minute and 500 a day (`GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` /
+  `..._PER_DAY`, 0 = off). Over the limit the chat says when to try again. Counts are
+  shared across API replicas through Redis when it is configured.
+- **Lower cost for conversations and tool loops.** Requests now also use automatic
+  prompt caching, so earlier turns are read from cache instead of billed again.
+- **Fix: users could read each other's agent traces.** `/traces` returned every trace,
+  questions and tool inputs included, to any signed-in user. Traces now record who
+  asked; users see their own, and the new `traces` scope (for operators, never a
+  default) sees all.
+- The chat transcript is announced to screen readers as it streams.
+- **Fix: tool limits are per question again.** With a whole conversation on one socket,
+  limits such as 20 web fetches applied to the entire chat instead of each question.
+- **Fix: an open chat stops at token expiry.** The agent socket checked the token only
+  when it opened, so a tab left open kept working after the token expired. Questions
+  after `exp` now get a 401 and the socket closes; the browser asks to sign in again.
 
 ## v0.2.0 — 2026-12-21
 

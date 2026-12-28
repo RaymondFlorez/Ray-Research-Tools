@@ -12,11 +12,11 @@ def client() -> TestClient:
 
 
 @pytest.fixture(autouse=True)
-def _fresh_question_quota():
-    """Each test starts with unused question quotas (with auth off, every test asks as
-    the same anonymous user)."""
+def _fresh_per_process_state():
+    """Each test starts with unused question quotas and an empty trace store (with auth
+    off, every test asks as the same anonymous user)."""
     from geoglobe_api import main
 
-    main._quota = None
+    main._quota = main._trace_store = None
     yield
-    main._quota = None
+    main._quota = main._trace_store = None
