@@ -21,6 +21,9 @@ class ToolCall:
     id: str
     name: str
     input: dict[str, Any]
+    # The model's progress update introducing this call ("Found the dataset; adding it
+    # as a layer."), when it wrote one. Shown to the user; never sent back as text.
+    note: str | None = None
 
 
 @dataclass
@@ -61,6 +64,9 @@ class LLMClient(Protocol):
 
 
 REFUSAL_FALLBACK_BETA = "server-side-fallback-2026-07-01"
+PROGRESS_UPDATES_BETA = "thinking-display-updates-2026-08-18"
+# A progress block standing in for work cut off by max_tokens: not a status to show.
+INTERRUPTED_NOTE = "This part of the response was interrupted before it finished."
 
 
 class AnthropicLLMClient:
@@ -84,6 +90,7 @@ class AnthropicLLMClient:
         max_tokens: int = 16000,
         effort: str = "medium",
         refusal_fallbacks: bool = True,
+        progress_updates: bool = True,
         client: Any = None,
     ) -> None:
         if client is None:
@@ -94,6 +101,7 @@ class AnthropicLLMClient:
         self._max_tokens = max_tokens
         self._effort = effort
         self._refusal_fallbacks = refusal_fallbacks
+        self._progress_updates = progress_updates
 
     def create(
         self,
@@ -116,7 +124,14 @@ class AnthropicLLMClient:
         request: dict[str, Any] = {
             "model": model,
             "max_tokens": self._max_tokens,
-            "thinking": {"type": "adaptive"},
+            # "updates": the short notes the model writes between tool calls come back as
+            # text in `thinking` blocks (reasoning stays hidden). With the default
+            # "omitted" they are empty, and the chat goes quiet between tool calls.
+            "thinking": (
+                {"type": "adaptive", "display": "updates"}
+                if self._progress_updates
+                else {"type": "adaptive"}
+            ),
             "output_config": {"effort": self._effort},
             "system": cached_system,
             "tools": cached_tools,
@@ -128,10 +143,15 @@ class AnthropicLLMClient:
             # whatever happens in `messages`.
             "cache_control": {"type": "ephemeral"},
         }
+        betas: list[str] = []
         if self._refusal_fallbacks:
-            request["betas"] = [REFUSAL_FALLBACK_BETA]
+            betas.append(REFUSAL_FALLBACK_BETA)
             request["fallbacks"] = "default"
-        api = self._client.beta.messages if self._refusal_fallbacks else self._client.messages
+        if self._progress_updates:
+            betas.append(PROGRESS_UPDATES_BETA)
+        if betas:
+            request["betas"] = betas
+        api = self._client.beta.messages if betas else self._client.messages
 
         if on_text is None:
             response = api.create(**request)
@@ -163,14 +183,24 @@ def turn_from_response(response: Any) -> AssistantTurn:
     text_parts: list[str] = []
     tool_calls: list[ToolCall] = []
     assistant_content: list[dict[str, Any]] = []
+    # Under display "updates", a thinking block with text is a progress update; it comes
+    # right before the tool_use it introduces. Reasoning blocks stay empty.
+    pending_note: str | None = None
     for i, block in enumerate(blocks):
         if i < boundary and block.type not in ("text", "fallback"):
             continue
         assistant_content.append(block.to_dict())
         if block.type == "text":
             text_parts.append(block.text)
+        elif block.type == "thinking":
+            note = (getattr(block, "thinking", "") or "").strip()
+            if note and note != INTERRUPTED_NOTE:
+                pending_note = note if pending_note is None else f"{pending_note} {note}"
         elif block.type == "tool_use":
-            tool_calls.append(ToolCall(id=block.id, name=block.name, input=dict(block.input)))
+            tool_calls.append(
+                ToolCall(id=block.id, name=block.name, input=dict(block.input), note=pending_note)
+            )
+            pending_note = None
 
     usage = response.usage
     return AssistantTurn(

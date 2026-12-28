@@ -179,6 +179,8 @@ and writes patches to it to change the view.
   thinking blocks, so the plan's reasoning doesn't carry into the tool loop. Set both to
   the same model if that matters more than cost.
   Use the Anthropic Messages API with native **tool use**; stream tokens to the client.
+  The model's short notes between tool calls arrive as progress-update thinking blocks
+  (`display: "updates"`) and are shown in the chat before the tool call they introduce.
 - **Pattern:** a plan → act → observe loop. Each question carries a compact summary of
   the client's Scene State (layer ids and sources, camera, time, selection) as a
   `<scene>` block, and the model calls tools until it can answer or has mutated the

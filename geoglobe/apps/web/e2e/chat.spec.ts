@@ -16,6 +16,7 @@ test('chat shows streamed agent text live, then the complete turn', async ({ pag
       send('text_delta', { text: 'earthq' });
       await turnReleased; // hold the turn open while the test checks the partial text
       send('text', { text: 'Looking up earthquakes.' });
+      send('progress', { text: 'Checking the catalog first.' });
       send('tool_use', { name: 'get_catalog', input: {} });
       send('text_delta', { text: 'Done' });
       send('text', { text: 'Done.' });
@@ -33,8 +34,11 @@ test('chat shows streamed agent text live, then the complete turn', async ({ pag
   await expect(page.getByTestId('chat-input')).toBeDisabled();
 
   releaseTurn();
-  // Each turn's complete text replaces its deltas; tool lines stay in between.
-  await expect(reply).toHaveText('Looking up earthquakes.\n· get_catalog\nDone.');
+  // Each turn's complete text replaces its deltas; progress notes and tool lines stay in
+  // between.
+  await expect(reply).toHaveText(
+    'Looking up earthquakes.\nChecking the catalog first.\n· get_catalog\nDone.',
+  );
   await expect(page.locator('.chat-msg.chat-system')).toContainText('10 in / 5 out tokens');
   await expect(page.getByTestId('chat-input')).toBeEnabled();
 });

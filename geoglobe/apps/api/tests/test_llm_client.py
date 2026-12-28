@@ -10,6 +10,8 @@ import pytest
 
 from geoglobe_api.agent.gateway import build_gateway
 from geoglobe_api.agent.llm import (
+    INTERRUPTED_NOTE,
+    PROGRESS_UPDATES_BETA,
     REFUSAL_FALLBACK_BETA,
     AnthropicLLMClient,
     AssistantTurn,
@@ -99,10 +101,11 @@ def test_request_uses_adaptive_thinking_explicit_effort_and_fallbacks():
     assert not sdk.messages.calls  # fallbacks need the beta endpoint
     (req,) = sdk.beta.messages.calls
     assert req["model"] == "claude-opus-5-6"
-    assert req["thinking"] == {"type": "adaptive"}
+    assert req["thinking"] == {"type": "adaptive", "display": "updates"}
     assert req["output_config"] == {"effort": "high"}
     assert req["max_tokens"] == 16000
-    assert req["betas"] == [REFUSAL_FALLBACK_BETA] and req["fallbacks"] == "default"
+    assert req["betas"] == [REFUSAL_FALLBACK_BETA, PROGRESS_UPDATES_BETA]
+    assert req["fallbacks"] == "default"
     # Rejected by the current models: never sent.
     for banned in ("temperature", "top_p", "top_k", "tool_choice"):
         assert banned not in req
@@ -120,14 +123,74 @@ def test_request_uses_adaptive_thinking_explicit_effort_and_fallbacks():
     assert turn.model == "claude-opus-5-6"
 
 
-def test_fallbacks_can_be_turned_off():
+def test_fallbacks_and_progress_updates_can_be_turned_off():
     sdk = _fake_sdk(_response())
     AnthropicLLMClient(client=sdk, refusal_fallbacks=False).create(
+        model="claude-sonnet-5-6", system=SYSTEM, messages=MESSAGES, tools=TOOLS
+    )
+    (req,) = sdk.beta.messages.calls  # progress updates still need the beta endpoint
+    assert req["betas"] == [PROGRESS_UPDATES_BETA] and "fallbacks" not in req
+
+    sdk = _fake_sdk(_response())
+    AnthropicLLMClient(client=sdk, refusal_fallbacks=False, progress_updates=False).create(
         model="claude-sonnet-5-6", system=SYSTEM, messages=MESSAGES, tools=TOOLS
     )
     assert not sdk.beta.messages.calls
     (req,) = sdk.messages.calls
     assert "betas" not in req and "fallbacks" not in req
+    assert req["thinking"] == {"type": "adaptive"}
+
+
+def test_progress_updates_attach_to_the_tool_call_they_introduce():
+    response = _response(
+        content=[
+            _Block(type="thinking", thinking="", signature="reasoning"),  # hidden reasoning
+            _Block(type="thinking", thinking="Found the dataset; adding it.", signature="p1"),
+            _Block(type="tool_use", id="a", name="add_layer", input={}),
+            _Block(type="tool_use", id="b", name="fly_to", input={}),  # no note of its own
+            _Block(type="thinking", thinking="Checking the result.", signature="p2"),
+            _Block(type="tool_use", id="c", name="geo_query", input={}),
+            _Block(type="thinking", thinking=INTERRUPTED_NOTE, signature="p3"),
+        ],
+        stop_reason="tool_use",
+    )
+    turn = AnthropicLLMClient(client=_fake_sdk(response)).create(
+        model="claude-opus-5-6", system=SYSTEM, messages=MESSAGES, tools=TOOLS
+    )
+    assert [c.note for c in turn.tool_calls] == [
+        "Found the dataset; adding it.",
+        None,
+        "Checking the result.",
+    ]
+    assert turn.text == ""  # notes are not reply text...
+    assert len(turn.assistant_content) == 7  # ...and every block goes back unchanged
+
+
+def test_orchestrator_emits_each_note_before_its_tool_call():
+    turns = [
+        AssistantTurn(
+            text="",
+            tool_calls=[
+                ToolCall(id="t1", name="get_catalog", input={}, note="Looking at the data."),
+                ToolCall(id="t2", name="get_catalog", input={}),
+            ],
+            assistant_content=[],
+            stop_reason="tool_use",
+        ),
+        AssistantTurn(text="Done.", tool_calls=[], assistant_content=[]),
+    ]
+    orch = Orchestrator(
+        llm=ScriptedLLMClient(turns),
+        gateway=build_gateway(InMemoryRepository()),
+        planner_model="p",
+        fast_model="f",
+    )
+    events = [(e.type, e.data.get("text") or e.data.get("name")) for e in orch.run("q")]
+    assert events[:3] == [
+        ("progress", "Looking at the data."),
+        ("tool_use", "get_catalog"),
+        ("tool_use", "get_catalog"),
+    ]
 
 
 def test_streaming_reports_text_deltas_and_returns_the_full_turn():

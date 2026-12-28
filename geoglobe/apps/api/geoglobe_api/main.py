@@ -112,6 +112,7 @@ def build_llm(settings: Settings) -> LLMClient:
         max_tokens=settings.agent_max_tokens,
         effort=settings.agent_effort,
         refusal_fallbacks=settings.agent_refusal_fallbacks,
+        progress_updates=settings.agent_progress_updates,
     )
 
 

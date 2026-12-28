@@ -60,6 +60,10 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         updateAssistant(prefix() + event.data.text);
         streaming = '';
         afterToolLine = false;
+      } else if (event.type === 'progress' && event.data.text) {
+        // The agent's short note on what it found and what it does next.
+        updateAssistant(`${assistant.text}\n${event.data.text}`.trimStart());
+        afterToolLine = true;
       } else if (event.type === 'tool_use' && event.data.name) {
         updateAssistant(`${assistant.text}\n· ${event.data.name}`.trimStart());
         afterToolLine = true;

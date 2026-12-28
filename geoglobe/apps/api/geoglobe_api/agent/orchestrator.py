@@ -40,11 +40,12 @@ or "here", and change existing layers by their id instead of adding duplicates.
 @dataclass
 class AgentEvent:
     # `text_delta` events carry text as it streams; the turn's `text` event that follows
-    # carries the complete text and supersedes them. `notice` is for the user interface,
-    # not part of the assistant's reply.
+    # carries the complete text and supersedes them. `progress` is the model's short note
+    # before a tool call. `notice` is for the user interface, not part of the reply.
     type: Literal[
         "text_delta",
         "text",
+        "progress",
         "tool_use",
         "patch",
         "tool_result",
@@ -240,6 +241,8 @@ class Orchestrator:
                         for c in assistant.tool_calls[index:]
                     )
                     break
+                if call.note:
+                    yield AgentEvent("progress", {"text": call.note})
                 yield AgentEvent("tool_use", {"name": call.name, "input": call.input})
                 tool_span = recorder.span("tool", tool=call.name) if recorder else None
                 result = self._gateway.invoke(call.name, call.input)
