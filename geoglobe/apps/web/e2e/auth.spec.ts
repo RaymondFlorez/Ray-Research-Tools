@@ -7,7 +7,10 @@ import { expect, test, type Page } from '@playwright/test';
 // token exchange, storage, bearer header, sign-out.
 
 const API = 'http://localhost:8000';
-const IDP = 'https://idp.example.test';
+// A *.localhost name: Chromium connects to it directly (never through a proxy), so its
+// speculative preconnects at navigation start stay on this machine. Every request to
+// it is answered by the routes below.
+const IDP = 'https://idp.localhost';
 
 function b64url(input: string | Buffer): string {
   return Buffer.from(input).toString('base64url');
@@ -168,18 +171,20 @@ test('a forged redirect (wrong state) is rejected', async ({ page }) => {
   await mockProvider(page, { authRequired: true });
   await page.goto('/?test=1');
   await expect(page.getByTestId('sign-in')).toBeVisible();
-  await page.evaluate(() =>
-    sessionStorage.setItem(
-      'geoglobe.oidc.pending',
-      JSON.stringify({
-        state: 'expected',
-        verifier: 'v',
-        nonce: 'n',
-        tokenEndpoint: 'https://idp.example.test/token',
-        redirectUri: location.origin + '/',
-        returnTo: '/?test=1',
-      }),
-    ),
+  await page.evaluate(
+    (idp) =>
+      sessionStorage.setItem(
+        'geoglobe.oidc.pending',
+        JSON.stringify({
+          state: 'expected',
+          verifier: 'v',
+          nonce: 'n',
+          tokenEndpoint: `${idp}/token`,
+          redirectUri: location.origin + '/',
+          returnTo: '/?test=1',
+        }),
+      ),
+    IDP,
   );
   await page.goto('/?test=1&code=stolen&state=attacker');
   await expect(page.getByTestId('auth-error')).toContainText('did not match');
