@@ -12,7 +12,9 @@ from typing import Any
 from sqlalchemy import Engine, create_engine, text
 
 from .config import get_settings
+from .db_roles import sql_role_problem
 from .models import CatalogEntry, GeoQueryRequest, GeoQueryResponse
+from .repository import SqlUnavailable
 from .sql_guard import validate_read_only_sql
 from .tiles import tile_to_bbox
 
@@ -40,6 +42,7 @@ class PostgisRepository:
                 raise RuntimeError("DATABASE_URL is required for PostgisRepository")
             self._engine = create_engine(settings.database_url, pool_pre_ping=True)
         self._timeout_ms = settings.statement_timeout_ms
+        self._sql_problem: str | None | bool = False  # False: not checked yet
 
     def _connect(self):
         conn = self._engine.connect()
@@ -108,6 +111,15 @@ class PostgisRepository:
         safe = validate_read_only_sql(sql)
         cap = max(1, min(limit, get_settings().max_rows))
         with self._connect() as conn:
+            if self._sql_problem is False:
+                self._sql_problem = sql_role_problem(conn)
+            if self._sql_problem:
+                # The keyword guard can't stop a privileged login from reading server
+                # files or password hashes; only a least-privilege role can.
+                raise SqlUnavailable(
+                    f"Raw SQL is disabled: {self._sql_problem}. Give the API a read-only "
+                    "login (GEOGLOBE_ADMIN_DATABASE_URL; see docs/DEPLOYMENT.md)."
+                )
             result = conn.execute(text(safe))
             cols = list(result.keys())
             rows = [dict(r._mapping) for r in result.fetchmany(cap)]

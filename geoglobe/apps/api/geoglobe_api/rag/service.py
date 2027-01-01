@@ -112,6 +112,8 @@ def build_rag_service(settings: "Settings", reindex: bool = False) -> RagService
         return build_seeded_service(embedder)
     from sqlalchemy import create_engine  # lazy: the offline suite needs no DB driver
 
+    from sqlalchemy.exc import DBAPIError
+
     from .postgis_rag import EmbedderMismatch, PgVectorStore
 
     store = PgVectorStore(create_engine(settings.database_url, pool_pre_ping=True))
@@ -119,4 +121,15 @@ def build_rag_service(settings: "Settings", reindex: bool = False) -> RagService
         store.ensure_embedder(embedder, reindex=reindex)
     except EmbedderMismatch as exc:
         return RagService(embedder=embedder, store=store, unavailable_reason=str(exc))
+    except DBAPIError as exc:
+        # The API's read-only login can't adapt the store itself (an empty corpus set up
+        # for another embedder): the owner-level ingest does that.
+        return RagService(
+            embedder=embedder,
+            store=store,
+            unavailable_reason=(
+                "RAG store needs setting up for the configured embedder: run "
+                f"`python -m geoglobe_api.rag.ingest` ({type(exc.orig).__name__})"
+            ),
+        )
     return RagService(embedder=embedder, store=store)

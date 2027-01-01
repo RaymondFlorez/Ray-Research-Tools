@@ -111,6 +111,14 @@ def run(base: str, token: str | None, require_llm: bool, timeout_s: float) -> No
     if geo["count"] == 0:
         raise SmokeFailure("geo query returned no features")
 
+    # 503 here means the API's database login has more rights than read-only SELECT.
+    step(
+        "read-only SQL",
+        lambda: _http(
+            base, "/query/sql", token, {"sql": "SELECT count(*) AS n FROM earthquakes", "limit": 1}
+        ),
+    )
+
     rag = step("rag search", lambda: _http(base, "/rag/search", token, {"query": "Tohoku"}))
     if not rag["hits"]:
         # The endpoint works; an empty corpus is legitimate when demo seeding is off.

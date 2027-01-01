@@ -23,7 +23,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from ..config import get_settings
+from ..config import admin_settings
 from .service import DATA, RagUnavailable, build_rag_service
 
 
@@ -52,7 +52,7 @@ def load_documents(path: Path) -> list[dict]:
 
 
 def _service(reindex: bool = False):  # pragma: no cover - needs Postgres
-    settings = get_settings()
+    settings = admin_settings()  # writes: owner connection
     if not settings.database_url:
         raise SystemExit("GEOGLOBE_DATABASE_URL must be set (the in-memory store isn't persistent)")
     return build_rag_service(settings, reindex=reindex)

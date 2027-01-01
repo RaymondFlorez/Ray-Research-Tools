@@ -25,6 +25,10 @@ class UnsupportedOperation(NotImplementedError):
     """Raised by a repository that cannot serve an operation (e.g. MVT without PostGIS)."""
 
 
+class SqlUnavailable(RuntimeError):
+    """Raw SQL is switched off because the database connection has too many rights."""
+
+
 class DataRepository(Protocol):
     def catalog(self) -> list[CatalogEntry]: ...
     def query_geo(self, req: GeoQueryRequest) -> GeoQueryResponse: ...

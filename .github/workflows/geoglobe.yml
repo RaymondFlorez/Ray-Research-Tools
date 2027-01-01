@@ -112,6 +112,7 @@ jobs:
       - name: Prepare .env (generated secrets, demo LLM)
         run: |
           sed -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^GEOGLOBE_API_DB_PASSWORD=$/GEOGLOBE_API_DB_PASSWORD=$(openssl rand -hex 24)/" \
               -e "s/^GEOGLOBE_JWT_SECRET=$/GEOGLOBE_JWT_SECRET=$(openssl rand -hex 32)/" \
               -e "s/^GEOGLOBE_AGENT_LLM=anthropic/GEOGLOBE_AGENT_LLM=demo/" \
               .env.example > .env
@@ -137,4 +138,5 @@ jobs:
       - name: Render and validate
         run: |
           cp infra/k8s/secrets.env.example infra/k8s/secrets.env
+          cp infra/k8s/db-admin.env.example infra/k8s/db-admin.env
           kustomize build infra/k8s | kubeconform -strict -summary -kubernetes-version 1.30.0

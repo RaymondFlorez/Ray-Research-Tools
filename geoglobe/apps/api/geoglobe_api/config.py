@@ -30,8 +30,13 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "development"
 
     # When unset, the app runs against the in-memory repository (dev/tests, no DB needed).
-    # In production this is e.g. postgresql+psycopg://geoglobe:geoglobe@db:5432/geoglobe
+    # In production this is the API's own least-privilege login, e.g.
+    # postgresql+psycopg://geoglobe_api:<password>@db:5432/geoglobe
     database_url: str | None = None
+    # The database owner's URL, used only by migrate / seed / rag.ingest. When set,
+    # migrate also creates or updates the role in GEOGLOBE_DATABASE_URL as a read-only,
+    # non-superuser login, so the API never runs user SQL with owner rights.
+    admin_database_url: str | None = None
 
     # Guardrails for query endpoints (enforced regardless of repository).
     max_rows: int = 5000
@@ -131,6 +136,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "database_url",
+        "admin_database_url",
         "anthropic_api_key",
         "jwt_secret",
         "jwt_audience",
@@ -177,3 +183,12 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def admin_settings(settings: Settings | None = None) -> Settings:
+    """Settings for the owner-level commands (migrate, seed, rag.ingest): the same, but
+    connected with GEOGLOBE_ADMIN_DATABASE_URL when it is set."""
+    settings = settings or get_settings()
+    if settings.admin_database_url:
+        return settings.model_copy(update={"database_url": settings.admin_database_url})
+    return settings

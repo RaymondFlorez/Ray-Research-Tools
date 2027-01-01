@@ -13,13 +13,13 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
-from .config import get_settings
+from .config import admin_settings
 
 DATA = Path(__file__).parent / "data" / "earthquakes.geojson"
 
 
 def seed() -> int:
-    settings = get_settings()
+    settings = admin_settings()  # writes: owner connection
     if not settings.database_url:
         raise SystemExit("GEOGLOBE_DATABASE_URL must be set to seed PostGIS")
 

@@ -29,6 +29,7 @@ default topology.
 cp .env.example .env
 # Fill in at least:
 #   POSTGRES_PASSWORD           openssl rand -hex 24
+#   GEOGLOBE_API_DB_PASSWORD    openssl rand -hex 24  (the API's own read-only login)
 #   GEOGLOBE_JWT_SECRET         openssl rand -hex 32
 #   GEOGLOBE_ANTHROPIC_API_KEY  (or set GEOGLOBE_AGENT_LLM=demo to try it without one)
 docker compose -f docker-compose.prod.yml up -d --build
@@ -130,7 +131,8 @@ docker compose -f docker-compose.prod.yml up -d --build   # migrate runs before 
 ```
 
 With release images: bump `GEOGLOBE_VERSION` in `.env`, then `pull` and `up -d --no-build`.
-Read the version's CHANGELOG entry first. v0.2.0 switches production RAG to semantic
+Read the version's CHANGELOG entry first. v0.3.0 needs `GEOGLOBE_API_DB_PASSWORD` in
+`.env` (see [Database logins](#database-logins)); Compose refuses to start without it. v0.2.0 switches production RAG to semantic
 embeddings, and an existing corpus needs a one-off `python -m geoglobe_api.rag.ingest
 --reindex` (see [Embeddings](#embeddings)).
 
@@ -175,6 +177,7 @@ cd infra/k8s
 
 # 3. Secrets (gitignored), host, then apply
 cp secrets.env.example secrets.env && $EDITOR secrets.env
+cp db-admin.env.example db-admin.env && $EDITOR db-admin.env   # owner URL, migrations only
 $EDITOR ingress.yaml          # replace globe.example.com and the cert-manager issuer
 kubectl apply -k .
 
@@ -200,7 +203,8 @@ How the pieces behave:
   Secrets Operator, Sealed Secrets or your cloud's secret manager.
 - **Database.** The bundled StatefulSet is a single instance, fine for starting out. For
   production, use managed Postgres with the `postgis` and `vector` extensions, delete
-  `postgres.yaml` from the kustomization, and point `GEOGLOBE_DATABASE_URL` at it.
+  `postgres.yaml` from the kustomization, and point `GEOGLOBE_ADMIN_DATABASE_URL`
+  (owner) and `GEOGLOBE_DATABASE_URL` (the API's login) at it.
 
 ### Frontend on a CDN
 
@@ -232,7 +236,8 @@ any environment, as does an OIDC issuer without an audience.
 | Variable                                              | Default                | Notes                                                           |
 | ----------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
 | `GEOGLOBE_ENVIRONMENT`                                | `development`          | `production` enables the startup checks above                   |
-| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)      | `postgresql+psycopg://user:pass@host:5432/db`                   |
+| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)      | The API's read-only login, `postgresql+psycopg://user:pass@host/db` |
+| `GEOGLOBE_ADMIN_DATABASE_URL`                         | unset                  | Owner URL for migrate/seed/ingest; migrate creates the API login |
 | `GEOGLOBE_REDIS_URL`                                  | unset (per-process)    | Shared cache across replicas                                    |
 | `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`                  | `/query/geo` result TTL                                         |
 | `GEOGLOBE_AUTH_REQUIRED`                              | `false`                | `.env.example` and k8s set `true`                               |
@@ -359,6 +364,24 @@ GEOGLOBE_MCP_SERVERS='[{"name": "weather", "url": "https://weather.example.com/m
 - Tool descriptions go into the model's prompt and results into its context (capped
   at 20,000 characters). Only connect servers you trust as much as the agent itself,
   and allow the API to reach their hosts in your network policy.
+
+### Database logins
+
+The API runs user-written SQL (`POST /query/sql`), and a query filter can't make that
+safe on its own: a superuser can read server files and password hashes with an innocent
+looking `SELECT`. So the API connects with its own login, and only the migration steps
+use the owner:
+
+- `GEOGLOBE_ADMIN_DATABASE_URL`: the owner (in Compose, `POSTGRES_USER`). Used by
+  `migrate`, `seed` and `rag.ingest`.
+- `GEOGLOBE_DATABASE_URL`: the API's login (Compose: `geoglobe_api` with
+  `GEOGLOBE_API_DB_PASSWORD`). `migrate` creates or updates it: it can log in, is not a
+  superuser, can only `SELECT` (through `geoglobe_ro`) and defaults to read-only
+  transactions with the statement timeout.
+
+If the API still connects as a superuser (one URL for everything), raw SQL answers 503
+with the fix; maps, tiles, RAG and the agent keep working. On managed Postgres, where the
+owner isn't a superuser, the same split still keeps the API from writing.
 
 ## 6. Operations notes and known limits
 

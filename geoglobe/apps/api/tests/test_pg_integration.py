@@ -159,3 +159,86 @@ def test_seed_survives_an_embedder_mismatch(engine, capsys):
         assert store.count() > 0  # the existing corpus is left alone
     finally:
         store.ensure_embedder(HashingEmbedder(256), reindex=True)
+
+
+API_USER, API_PASSWORD = "geoglobe_api_test", "api-test-password"
+
+
+@pytest.fixture(scope="module")
+def api_engine(engine):
+    """The API's own login, created the way `migrate` does it with an admin URL."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
+    from geoglobe_api.db_roles import provision_runtime_role
+
+    assert provision_runtime_role(engine, API_USER, API_PASSWORD, 5000) in ("created", "updated")
+    assert provision_runtime_role(engine, API_USER, API_PASSWORD, 5000) == "updated"  # idempotent
+    url = make_url(URL).set(username=API_USER, password=API_PASSWORD)  # type: ignore[arg-type]
+    eng = create_engine(url)
+    yield eng
+    eng.dispose()
+
+
+def test_api_login_can_query_but_not_read_files_or_write(api_engine):
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+
+    from geoglobe_api.db_roles import sql_role_problem
+    from geoglobe_api.postgis import PostgisRepository
+
+    repo = PostgisRepository(engine=api_engine)
+    cols, rows = repo.query_sql("SELECT count(*) AS n FROM earthquakes", 1)
+    assert cols == ["n"]
+
+    # What the guard would refuse, tried straight against the database as the API login:
+    # the role itself stops it.
+    attempts = [
+        "SELECT pg_read_file('/etc/passwd')",
+        "SELECT count(*) FROM pg_authid",
+        "SELECT set_config('role', current_setting('is_superuser'), false)",
+        "INSERT INTO rag_meta (key, value) VALUES ('x', 'y')",
+    ]
+    for sql in attempts:
+        with api_engine.connect() as conn:
+            assert sql_role_problem(conn) is None
+            with pytest.raises(DBAPIError):
+                conn.execute(text(sql))
+
+
+def test_raw_sql_is_refused_on_a_superuser_connection(engine):
+    from geoglobe_api.postgis import PostgisRepository
+    from geoglobe_api.repository import SqlUnavailable
+
+    with pytest.raises(SqlUnavailable, match="superuser"):
+        PostgisRepository(engine=engine).query_sql("SELECT 1 AS one", 1)
+
+
+def test_a_superuser_is_never_turned_into_the_api_login(engine):
+    from sqlalchemy.engine import make_url
+
+    from geoglobe_api.db_roles import RoleSetupError, provision_runtime_role
+
+    owner = make_url(URL).username  # type: ignore[arg-type]
+    with pytest.raises(RoleSetupError, match="superuser"):
+        provision_runtime_role(engine, owner, "whatever", 5000)
+
+
+def test_rag_startup_on_the_read_only_login_reports_instead_of_crashing(engine, api_engine):
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+
+    from geoglobe_api.config import Settings
+    from geoglobe_api.rag.service import build_rag_service
+
+    with engine.begin() as conn:  # an empty corpus recorded for another embedder
+        conn.execute(text("TRUNCATE rag_chunks"))
+        conn.execute(
+            text(
+                "INSERT INTO rag_meta (key, value) VALUES ('embedder', 'some-other-model') "
+                "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
+            )
+        )
+    api_url = make_url(URL).set(username=API_USER, password=API_PASSWORD)  # type: ignore[arg-type]
+    svc = build_rag_service(Settings(database_url=api_url.render_as_string(hide_password=False)))
+    assert svc.unavailable_reason and "rag.ingest" in svc.unavailable_reason

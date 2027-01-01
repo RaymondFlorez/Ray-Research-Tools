@@ -27,7 +27,12 @@ from .models import (
 )
 from .quota import QuotaCounter, build_quota, check_question_quota
 from .rag import RagService, RagUnavailable, build_rag_service
-from .repository import DataRepository, InMemoryRepository, UnsupportedOperation
+from .repository import (
+    DataRepository,
+    InMemoryRepository,
+    SqlUnavailable,
+    UnsupportedOperation,
+)
 from .security import AuthContext, AuthUnavailable, JwtError, authenticate_ws, require_auth
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
 from .tiles import InvalidTile, validate_tile
@@ -202,6 +207,8 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             cols, rows = repo.query_sql(req.sql, req.limit)
         except UnsupportedOperation as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
+        except SqlUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return SqlQueryResponse(columns=cols, rows=rows)
 
     @app.get("/tiles/{layer}/{z}/{x}/{y}.mvt")

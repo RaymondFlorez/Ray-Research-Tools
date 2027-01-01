@@ -9,7 +9,10 @@ data retention, set `GEOGLOBE_AGENT_PLANNER_MODEL=claude-opus-5-5` (Opus 5.6 nee
 30-day retention). Source installs need the `agent` extra's new minimums
 (`anthropic>=2.24`, `mcp>=2.4`). `/traces` now shows users only their own traces; give
 operators the new `traces` scope. Question limits are on by default (10 a minute, 500
-a day per user); raise them or set them to 0 if that's too tight.
+a day per user); raise them or set them to 0 if that's too tight. **Add
+`GEOGLOBE_API_DB_PASSWORD` to `.env`** (`openssl rand -hex 24`): the API now connects
+with its own read-only login, which migrate creates. On Kubernetes, the API login goes in
+`secrets.env` and the owner URL in the new `db-admin.env`.
 
 - **Agent runs on Claude Opus 5.6 (planning) and Claude Sonnet 5.6 (tool loop)**, up from
   Opus 4.8 / Sonnet 4.6. Opus 5.6 requires 30-day data retention. Under zero data
@@ -60,6 +63,13 @@ a day per user); raise them or set them to 0 if that's too tight.
   shared across API replicas through Redis when it is configured.
 - **Lower cost for conversations and tool loops.** Requests now also use automatic
   prompt caching, so earlier turns are read from cache instead of billed again.
+- **Fix: raw SQL ran as a database superuser.** The API connected as the database
+  owner, which the Postgres image makes a superuser, and its query filter only looked
+  for keywords. Any signed-in user could read server files and password hashes through
+  `POST /query/sql` (e.g. `SELECT pg_read_file('/etc/passwd')`). The API now connects
+  with its own login that can only `SELECT` (created by migrate from
+  `GEOGLOBE_ADMIN_DATABASE_URL`). Raw SQL is refused on a superuser connection. The
+  filter also blocks file, large-object, SQL-in-a-string and session functions.
 - **Fix: `web_fetch` could be redirected anywhere.** Only the first URL was checked
   against the allow-list; redirects were followed to any host, so an open redirect on
   an allowed site could reach internal services such as cloud metadata. Every hop is

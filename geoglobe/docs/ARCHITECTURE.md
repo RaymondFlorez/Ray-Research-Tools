@@ -226,7 +226,9 @@ whether a tool is internal, an action tool, or remote MCP.
 
 ### 6.4 Safety / guardrails
 
-- Read-only DB role + statement timeout + row caps for SQL/geo tools.
+- Read-only DB role + statement timeout + row caps for SQL/geo tools. The API connects
+  with its own non-superuser login that holds only SELECT; migrations use the owner.
+  Raw SQL is refused if the API's login is a superuser, whatever the query filter says.
 - Domain allow-list + size caps for action/web tools. The allow-list is re-checked on
   every redirect, only default ports are allowed, and hosts that resolve to private,
   loopback or link-local addresses are refused (SSRF), unless an outbound proxy
