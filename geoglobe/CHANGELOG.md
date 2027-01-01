@@ -63,6 +63,21 @@ with its own read-only login, which migrate creates. On Kubernetes, the API logi
   shared across API replicas through Redis when it is configured.
 - **Lower cost for conversations and tool loops.** Requests now also use automatic
   prompt caching, so earlier turns are read from cache instead of billed again.
+- **Fix: zoomed-in views could miss most of the visible data.** The viewport query box
+  ignored the screen size and the sphere's geometry, was cut off at ±180° and didn't
+  widen toward the poles: at zoom 3 on a 1920×1080 screen, 70 % of what was visible fell
+  outside it and was never fetched. It is now the bounding box of the visible spherical
+  cap (derived from deck.gl's globe camera and checked against its projection), crosses
+  the antimeridian as `west > east` (RFC 7946) and spans all longitudes when a pole is
+  in view. See docs/COORDINATE_SYSTEMS.md.
+- **Antimeridian-crossing boxes work end to end.** `/query/geo` and `/rag/search`
+  accept `west > east` boxes (PostGIS ORs two envelopes), and impossible boxes, centres
+  or radii get a 422 instead of an empty result.
+- **Fix: an arc layer crashed the globe.** A layer type the schema allows (`arc`) threw
+  while building and blanked the whole canvas. One layer that can't be built is now
+  skipped and flagged "not drawn" in the Layer panel. Arc layers are implemented as
+  great-circle paths (slerp, at most 2° segments, continuous across the antimeridian,
+  lifted at the middle).
 - **Fix: some data endpoints ignored sign-in.** With `GEOGLOBE_AUTH_REQUIRED=true`,
   `/layers/catalog`, `/tiles/...` and `/rag/search` still answered anyone, so your own
   ingested documents were searchable without signing in. Every data endpoint now needs

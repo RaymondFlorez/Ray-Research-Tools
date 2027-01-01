@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from ..geo import BBox, bbox_contains
 from .embed import cosine
 
 
@@ -35,12 +36,8 @@ class RagHit:
     score: float
 
 
-BBox = tuple[float, float, float, float]  # west, south, east, north
-
-
 def _in_bbox(lng: float, lat: float, bbox: BBox) -> bool:
-    w, s, e, n = bbox
-    return w <= lng <= e and s <= lat <= n
+    return bbox_contains(bbox, lng, lat)
 
 
 class VectorStore(Protocol):

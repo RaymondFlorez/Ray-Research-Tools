@@ -13,6 +13,7 @@ from sqlalchemy import Engine, create_engine, text
 
 from .config import get_settings
 from .db_roles import sql_role_problem
+from .geo import bbox_sql
 from .models import CatalogEntry, GeoQueryRequest, GeoQueryResponse
 from .repository import SqlUnavailable
 from .sql_guard import validate_read_only_sql
@@ -80,8 +81,7 @@ class PostgisRepository:
         params: dict[str, Any] = {}
 
         if req.bbox:
-            params.update(w=req.bbox[0], s=req.bbox[1], e=req.bbox[2], n=req.bbox[3])
-            where.append(f"ST_Intersects({geom}, ST_MakeEnvelope(:w, :s, :e, :n, 4326))")
+            where.append(bbox_sql(geom, req.bbox, params))
         if req.center and req.radius_km is not None:
             params.update(clng=req.center[0], clat=req.center[1], r=req.radius_km * 1000)
             where.append(

@@ -1,5 +1,11 @@
 import type { Layer as DeckLayer } from '@deck.gl/core';
-import { GeoJsonLayer, ScatterplotLayer, ColumnLayer, BitmapLayer } from '@deck.gl/layers';
+import {
+  BitmapLayer,
+  ColumnLayer,
+  GeoJsonLayer,
+  PathLayer,
+  ScatterplotLayer,
+} from '@deck.gl/layers';
 import { HeatmapLayer } from '@deck.gl/aggregation-layers';
 import { MVTLayer, TileLayer } from '@deck.gl/geo-layers';
 import { DataFilterExtension } from '@deck.gl/extensions';
@@ -13,6 +19,7 @@ const CONSTRUCTORS = {
   ScatterplotLayer,
   ColumnLayer,
   HeatmapLayer,
+  PathLayer,
   MVTLayer,
   TileLayer,
 } as const;
@@ -57,8 +64,20 @@ function isRenderable(layer: Layer, opts: BuildOptions): boolean {
  * data hasn't resolved yet are skipped (they render on the next pass once fetched), so a
  * pending backend never crashes the globe.
  */
-export function buildDeckLayers(layers: readonly Layer[], opts: BuildOptions = {}): DeckLayer[] {
-  return layers
-    .filter((layer) => isRenderable(layer, opts))
-    .map((layer) => specToDeckLayer(buildLayerSpec(layer, opts)));
+export function buildDeckLayers(
+  layers: readonly Layer[],
+  opts: BuildOptions & { onLayerError?: (layerId: string, message: string) => void } = {},
+): DeckLayer[] {
+  const built: DeckLayer[] = [];
+  for (const layer of layers) {
+    if (!isRenderable(layer, opts)) continue;
+    // One layer that can't be built (bad encoding, unsupported combination) must not
+    // take the whole globe down: skip it and report why.
+    try {
+      built.push(specToDeckLayer(buildLayerSpec(layer, opts)));
+    } catch (err) {
+      opts.onLayerError?.(layer.id, err instanceof Error ? err.message : String(err));
+    }
+  }
+  return built;
 }

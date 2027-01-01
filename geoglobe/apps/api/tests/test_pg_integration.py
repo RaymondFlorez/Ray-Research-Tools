@@ -232,6 +232,7 @@ def test_rag_startup_on_the_read_only_login_reports_instead_of_crashing(engine, 
     from geoglobe_api.rag.service import build_rag_service
 
     with engine.begin() as conn:  # an empty corpus recorded for another embedder
+        saved = conn.execute(text("SELECT value FROM rag_meta WHERE key = 'embedder'")).scalar()
         conn.execute(text("TRUNCATE rag_chunks"))
         conn.execute(
             text(
@@ -239,6 +240,76 @@ def test_rag_startup_on_the_read_only_login_reports_instead_of_crashing(engine, 
                 "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value"
             )
         )
-    api_url = make_url(URL).set(username=API_USER, password=API_PASSWORD)  # type: ignore[arg-type]
-    svc = build_rag_service(Settings(database_url=api_url.render_as_string(hide_password=False)))
-    assert svc.unavailable_reason and "rag.ingest" in svc.unavailable_reason
+    try:
+        api_url = make_url(URL).set(username=API_USER, password=API_PASSWORD)  # type: ignore[arg-type]
+        svc = build_rag_service(
+            Settings(database_url=api_url.render_as_string(hide_password=False))
+        )
+        assert svc.unavailable_reason and "rag.ingest" in svc.unavailable_reason
+    finally:  # leave the database as other tests (and reruns) expect it
+        with engine.begin() as conn:
+            if saved is None:
+                conn.execute(text("DELETE FROM rag_meta WHERE key = 'embedder'"))
+            else:
+                conn.execute(
+                    text("UPDATE rag_meta SET value = :v WHERE key = 'embedder'"), {"v": saved}
+                )
+
+
+def test_crossing_bbox_and_radius_queries_match_across_the_antimeridian(engine):
+    from sqlalchemy import text
+
+    from geoglobe_api.models import GeoQueryRequest
+    from geoglobe_api.postgis import PostgisRepository
+
+    pts = {"am-e": (179.0, -18.0), "am-w": (-179.0, -18.0), "am-far": (0.0, -18.0)}
+    with engine.begin() as conn:
+        for pid, (lng, lat) in pts.items():
+            conn.execute(
+                text(
+                    "INSERT INTO earthquakes (id, geom, mag, depth, place, time) VALUES "
+                    "(:id, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326), 9.9, 1, 'test', now())"
+                ),
+                {"id": pid, "lng": lng, "lat": lat},
+            )
+    try:
+        repo = PostgisRepository(engine=engine)
+
+        def ids(req: GeoQueryRequest) -> list[str]:
+            return sorted(f["id"] for f in repo.query_geo(req).features if str(f["id"]).startswith("am-"))
+
+        crossing = GeoQueryRequest(
+            dataset="earthquakes", bbox=(170.0, -25.0, -170.0, -10.0), filters={}
+        )
+        assert ids(crossing) == ["am-e", "am-w"]
+        # Great-circle radius on the ellipsoid: each point is ~105.9 km from 180/-18.
+        for radius, expected in ((110, ["am-e", "am-w"]), (100, [])):
+            req = GeoQueryRequest(dataset="earthquakes", center=(180.0, -18.0), radius_km=radius)
+            assert ids(req) == expected
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("DELETE FROM earthquakes WHERE id LIKE 'am-%'"))
+
+
+def test_haversine_agrees_with_postgis_ellipsoidal_distance(engine):
+    """Differential check: the in-memory sphere vs PostGIS geography (WGS84 ellipsoid)."""
+    import random
+
+    from sqlalchemy import text
+
+    from geoglobe_api.geo import haversine_km
+
+    rng = random.Random(42)
+    pairs = [(rng.uniform(-180, 180), rng.uniform(-89, 89), rng.uniform(-180, 180),
+              rng.uniform(-89, 89)) for _ in range(200)]
+    pairs += [(179.9, 0, -179.9, 0), (0, 89.9, 180, 89.9), (0, 0, 0.0001, 0)]
+    with engine.connect() as conn:
+        for lng1, lat1, lng2, lat2 in pairs:
+            ref_km = conn.execute(
+                text(
+                    "SELECT ST_Distance(ST_SetSRID(ST_MakePoint(:a, :b), 4326)::geography, "
+                    "ST_SetSRID(ST_MakePoint(:c, :d), 4326)::geography) / 1000"
+                ),
+                {"a": lng1, "b": lat1, "c": lng2, "d": lat2},
+            ).scalar()
+            assert haversine_km(lng1, lat1, lng2, lat2) == pytest.approx(ref_km, rel=6e-3, abs=1e-6)

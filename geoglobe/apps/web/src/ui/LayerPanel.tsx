@@ -21,6 +21,7 @@ export function LayerPanel() {
   const layers = useSceneStore((s) => s.scene.layers);
   const applyPatch = useSceneStore((s) => s.applyPatch);
   const status = useLayerStatusStore((s) => s.status);
+  const renderErrors = useLayerStatusStore((s) => s.renderErrors);
 
   const patch = (ops: PatchOp[]) => {
     try {
@@ -66,7 +67,16 @@ export function LayerPanel() {
                 />
                 <span>{layer.id}</span>
               </label>
-              {status[layer.id] && status[layer.id] !== 'ready' && (
+              {renderErrors[layer.id] ? (
+                <span
+                  className="layer-status layer-status-error"
+                  title={renderErrors[layer.id]}
+                  data-testid={`status-${layer.id}`}
+                >
+                  not drawn
+                </span>
+              ) : null}
+              {!renderErrors[layer.id] && status[layer.id] && status[layer.id] !== 'ready' && (
                 <span
                   className={`layer-status layer-status-${status[layer.id]}`}
                   title={STATUS_HINT[status[layer.id]]}

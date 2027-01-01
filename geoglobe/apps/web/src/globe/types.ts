@@ -37,6 +37,8 @@ export interface GlobeRendererProps {
   time?: TimeState;
   /** Enable orbit/zoom controls. Default true. */
   controller?: boolean;
+  /** Layers that couldn't be drawn, by id, with the reason (reported after each build). */
+  onLayerErrors?: (errors: Record<string, string>) => void;
   /** Extra headers for tile requests (the API's sign-in token for its own URLs). */
   requestHeaders?: (url: string) => Record<string, string> | undefined;
 }

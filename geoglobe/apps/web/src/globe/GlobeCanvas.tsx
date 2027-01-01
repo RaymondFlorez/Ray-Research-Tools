@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layer } from '@geoglobe/scene-schema';
 import {
   coarseViewportBbox,
@@ -18,6 +18,18 @@ import type { GlobeRenderer } from './types';
 
 const AUTO_ROTATE_DEG_PER_SEC = 6;
 
+/** The window's size in CSS pixels (the globe fills the window), kept up to date. */
+function useWindowSize(): { width: number; height: number } {
+  const read = () => ({ width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize(read());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return size;
+}
+
 export interface GlobeCanvasProps {
   /** Swap the rendering engine by passing a different renderer (default: deck.gl). */
   Renderer?: GlobeRenderer;
@@ -36,15 +48,18 @@ export function GlobeCanvas({ Renderer = DeckGlobeRenderer, autoRotate = true }:
   const select = useSceneStore((s) => s.select);
   const setPicked = useInspectorStore((s) => s.setPicked);
   const setStatus = useLayerStatusStore((s) => s.setStatus);
+  const setRenderErrors = useLayerStatusStore((s) => s.setRenderErrors);
   const interacting = useRef(false);
   // A new function on sign-in/out, so tile layers are rebuilt with the current token.
   const authStatus = useAuthStore((s) => s.status);
   const requestHeaders = useMemo(() => (url: string) => apiRequestHeaders(url), [authStatus]);
 
-  // Viewport culling (Step 11): a coarse, snapped bbox once zoomed in, null for the whole
-  // globe. Memoized by its string form so the 60 fps camera updates don't create new
-  // arrays (and refetches) unless the snapped box actually changes.
-  const rawBbox = coarseViewportBbox(scene.viewport);
+  // Viewport culling (Step 11): a coarse, snapped bbox that contains everything visible
+  // in the canvas (it grows with the screen, spans the antimeridian and the poles when in
+  // view), null for the whole globe. Memoized by its string form so the 60 fps camera
+  // updates don't create new arrays (and refetches) unless the snapped box changes.
+  const canvas = useWindowSize();
+  const rawBbox = coarseViewportBbox({ ...scene.viewport, ...canvas });
   const bboxKey = rawBbox ? rawBbox.join(',') : '';
   const bbox = useMemo(() => rawBbox, [bboxKey]); // keyed on the string form on purpose
   const { data, status } = useResolvedData(scene.layers, bbox);
@@ -86,6 +101,7 @@ export function GlobeCanvas({ Renderer = DeckGlobeRenderer, autoRotate = true }:
       layers={scene.layers}
       resolvedData={resolvedData}
       requestHeaders={requestHeaders}
+      onLayerErrors={setRenderErrors}
       annotations={scene.annotations}
       time={scene.time}
       onViewStateChange={(vs) =>
