@@ -40,6 +40,7 @@ jobs:
         run: |
           sed -e "s/^GEOGLOBE_VERSION=.*/GEOGLOBE_VERSION=$VERSION/" \
               -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+              -e "s/^GEOGLOBE_API_DB_PASSWORD=$/GEOGLOBE_API_DB_PASSWORD=$(openssl rand -hex 24)/" \
               -e "s/^GEOGLOBE_JWT_SECRET=$/GEOGLOBE_JWT_SECRET=$(openssl rand -hex 32)/" \
               -e "s/^GEOGLOBE_AGENT_LLM=anthropic/GEOGLOBE_AGENT_LLM=demo/" \
               .env.example > .env

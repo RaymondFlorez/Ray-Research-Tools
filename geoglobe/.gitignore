@@ -30,3 +30,4 @@ venv/
 
 # k8s secrets (infra/k8s/secrets.env.example is the template)
 infra/k8s/secrets.env
+infra/k8s/db-admin.env

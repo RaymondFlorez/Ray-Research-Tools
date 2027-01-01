@@ -29,6 +29,7 @@ default topology.
 cp .env.example .env
 # Fill in at least:
 #   POSTGRES_PASSWORD           openssl rand -hex 24
+#   GEOGLOBE_API_DB_PASSWORD    openssl rand -hex 24  (the API's own read-only login)
 #   GEOGLOBE_JWT_SECRET         openssl rand -hex 32
 #   GEOGLOBE_ANTHROPIC_API_KEY  (or set GEOGLOBE_AGENT_LLM=demo to try it without one)
 docker compose -f docker-compose.prod.yml up -d --build
@@ -130,7 +131,8 @@ docker compose -f docker-compose.prod.yml up -d --build   # migrate runs before 
 ```
 
 With release images: bump `GEOGLOBE_VERSION` in `.env`, then `pull` and `up -d --no-build`.
-Read the version's CHANGELOG entry first. v0.2.0 switches production RAG to semantic
+Read the version's CHANGELOG entry first. v0.3.0 needs `GEOGLOBE_API_DB_PASSWORD` in
+`.env` (see [Database logins](#database-logins)); Compose refuses to start without it. v0.2.0 switches production RAG to semantic
 embeddings, and an existing corpus needs a one-off `python -m geoglobe_api.rag.ingest
 --reindex` (see [Embeddings](#embeddings)).
 
@@ -175,6 +177,7 @@ cd infra/k8s
 
 # 3. Secrets (gitignored), host, then apply
 cp secrets.env.example secrets.env && $EDITOR secrets.env
+cp db-admin.env.example db-admin.env && $EDITOR db-admin.env   # owner URL, migrations only
 $EDITOR ingress.yaml          # replace globe.example.com and the cert-manager issuer
 kubectl apply -k .
 
@@ -200,7 +203,8 @@ How the pieces behave:
   Secrets Operator, Sealed Secrets or your cloud's secret manager.
 - **Database.** The bundled StatefulSet is a single instance, fine for starting out. For
   production, use managed Postgres with the `postgis` and `vector` extensions, delete
-  `postgres.yaml` from the kustomization, and point `GEOGLOBE_DATABASE_URL` at it.
+  `postgres.yaml` from the kustomization, and point `GEOGLOBE_ADMIN_DATABASE_URL`
+  (owner) and `GEOGLOBE_DATABASE_URL` (the API's login) at it.
 
 ### Frontend on a CDN
 
@@ -229,39 +233,40 @@ With `GEOGLOBE_ENVIRONMENT=production`, the API **refuses to start** if:
 `GEOGLOBE_AUTH_REQUIRED=true` with neither a JWT secret nor an OIDC issuer also fails, in
 any environment, as does an OIDC issuer without an audience.
 
-| Variable                                              | Default                | Notes                                                           |
-| ----------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
-| `GEOGLOBE_ENVIRONMENT`                                | `development`          | `production` enables the startup checks above                   |
-| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)      | `postgresql+psycopg://user:pass@host:5432/db`                   |
-| `GEOGLOBE_REDIS_URL`                                  | unset (per-process)    | Shared cache across replicas                                    |
-| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`                  | `/query/geo` result TTL                                         |
-| `GEOGLOBE_AUTH_REQUIRED`                              | `false`                | `.env.example` and k8s set `true`                               |
-| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset                  | Operator tokens: HS256 secret / expected `aud`                  |
-| `GEOGLOBE_OIDC_ISSUER`                                | unset                  | Identity provider; needs `..._AUDIENCE`; https in production    |
-| `GEOGLOBE_OIDC_AUDIENCE` / `..._CLIENT_ID`            | unset                  | Expected `aud` / public client id for the web app's sign-in     |
-| `GEOGLOBE_OIDC_TOKEN`                                 | `access`               | `id` for providers with opaque access tokens (Google)           |
-| `GEOGLOBE_OIDC_SCOPES`                                | `openid profile email` | Requested at sign-in                                            |
-| `GEOGLOBE_OIDC_DEFAULT_SCOPES`                        | `scene data rag`       | App scopes for every signed-in user                             |
-| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`            | `demo` = deterministic, key-free (tests/demos)                  |
-| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset                  | Falls back to the SDK's own env lookup                          |
-| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus 5.6 / Sonnet 5.6  | Opus 5.6 needs 30-day data retention (ZDR: `claude-opus-5-5`)   |
-| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                   | Agent loop cap                                                  |
-| `GEOGLOBE_AGENT_EFFORT`                               | `medium`               | Thinking depth: `low` … `max`                                   |
-| `GEOGLOBE_AGENT_MAX_TOKENS`                           | `16000`                | Per turn, thinking included                                     |
-| `GEOGLOBE_AGENT_REFUSAL_FALLBACKS`                    | `true`                 | Retry classifier-declined turns on a fallback model             |
-| `GEOGLOBE_AGENT_PROGRESS_UPDATES`                     | `true`                 | Show the agent's notes between tool calls (beta; Claude API)    |
-| `GEOGLOBE_MCP_SERVERS`                                | `[]`                   | External MCP servers (JSON); see "MCP servers" below            |
-| `GEOGLOBE_ACTION_ALLOWED_DOMAINS`                     | example/wikipedia/usgs | Hosts `web_fetch` may read (JSON list; subdomains included)     |
-| `GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` / `..._PER_DAY` | `10` / `500`           | Per signed-in user (0 = off); shared via Redis when set         |
-| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                |
-| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set |
-| `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it   |
-| `GEOGLOBE_RAG_EMBEDDING_MODEL`                        | bge-small-en-v1.5      | fastembed model; the image bakes the same one in                |
-| `GEOGLOBE_RAG_MODEL_CACHE_DIR`                        | unset                  | `/app/models` in the image (read-only, baked at build time)     |
-| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports    | JSON list; only needed for cross-origin frontends               |
-| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                   | `/app/migrations` in the image, `infra/db/init` in a checkout   |
-| `WEB_CONCURRENCY`                                     | `1`                    | Uvicorn workers per container (scale replicas instead)          |
-| `API_UPSTREAM` (web image)                            | `http://api:8000`      | Where nginx proxies `/api`                                      |
+| Variable                                              | Default                | Notes                                                               |
+| ----------------------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
+| `GEOGLOBE_ENVIRONMENT`                                | `development`          | `production` enables the startup checks above                       |
+| `GEOGLOBE_DATABASE_URL`                               | unset (in-memory)      | The API's read-only login, `postgresql+psycopg://user:pass@host/db` |
+| `GEOGLOBE_ADMIN_DATABASE_URL`                         | unset                  | Owner URL for migrate/seed/ingest; migrate creates the API login    |
+| `GEOGLOBE_REDIS_URL`                                  | unset (per-process)    | Shared cache across replicas                                        |
+| `GEOGLOBE_QUERY_CACHE_TTL_S`                          | `300`                  | `/query/geo` result TTL                                             |
+| `GEOGLOBE_AUTH_REQUIRED`                              | `false`                | `.env.example` and k8s set `true`                                   |
+| `GEOGLOBE_JWT_SECRET` / `GEOGLOBE_JWT_AUDIENCE`       | unset                  | Operator tokens: HS256 secret / expected `aud`                      |
+| `GEOGLOBE_OIDC_ISSUER`                                | unset                  | Identity provider; needs `..._AUDIENCE`; https in production        |
+| `GEOGLOBE_OIDC_AUDIENCE` / `..._CLIENT_ID`            | unset                  | Expected `aud` / public client id for the web app's sign-in         |
+| `GEOGLOBE_OIDC_TOKEN`                                 | `access`               | `id` for providers with opaque access tokens (Google)               |
+| `GEOGLOBE_OIDC_SCOPES`                                | `openid profile email` | Requested at sign-in                                                |
+| `GEOGLOBE_OIDC_DEFAULT_SCOPES`                        | `scene data rag`       | App scopes for every signed-in user                                 |
+| `GEOGLOBE_AGENT_LLM`                                  | `anthropic`            | `demo` = deterministic, key-free (tests/demos)                      |
+| `GEOGLOBE_ANTHROPIC_API_KEY`                          | unset                  | Falls back to the SDK's own env lookup                              |
+| `GEOGLOBE_AGENT_PLANNER_MODEL` / `..._FAST_MODEL`     | Opus 5.6 / Sonnet 5.6  | Opus 5.6 needs 30-day data retention (ZDR: `claude-opus-5-5`)       |
+| `GEOGLOBE_AGENT_MAX_TURNS`                            | `12`                   | Agent loop cap                                                      |
+| `GEOGLOBE_AGENT_EFFORT`                               | `medium`               | Thinking depth: `low` … `max`                                       |
+| `GEOGLOBE_AGENT_MAX_TOKENS`                           | `16000`                | Per turn, thinking included                                         |
+| `GEOGLOBE_AGENT_REFUSAL_FALLBACKS`                    | `true`                 | Retry classifier-declined turns on a fallback model                 |
+| `GEOGLOBE_AGENT_PROGRESS_UPDATES`                     | `true`                 | Show the agent's notes between tool calls (beta; Claude API)        |
+| `GEOGLOBE_MCP_SERVERS`                                | `[]`                   | External MCP servers (JSON); see "MCP servers" below                |
+| `GEOGLOBE_ACTION_ALLOWED_DOMAINS`                     | example/wikipedia/usgs | Hosts `web_fetch` may read (JSON list; subdomains included)         |
+| `GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` / `..._PER_DAY` | `10` / `500`           | Per signed-in user (0 = off); shared via Redis when set             |
+| `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                    |
+| `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set     |
+| `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it       |
+| `GEOGLOBE_RAG_EMBEDDING_MODEL`                        | bge-small-en-v1.5      | fastembed model; the image bakes the same one in                    |
+| `GEOGLOBE_RAG_MODEL_CACHE_DIR`                        | unset                  | `/app/models` in the image (read-only, baked at build time)         |
+| `GEOGLOBE_CORS_ORIGINS`                               | localhost dev ports    | JSON list; only needed for cross-origin frontends                   |
+| `GEOGLOBE_MIGRATIONS_DIR`                             | auto                   | `/app/migrations` in the image, `infra/db/init` in a checkout       |
+| `WEB_CONCURRENCY`                                     | `1`                    | Uvicorn workers per container (scale replicas instead)              |
+| `API_UPSTREAM` (web image)                            | `http://api:8000`      | Where nginx proxies `/api`                                          |
 
 ---
 
@@ -359,6 +364,24 @@ GEOGLOBE_MCP_SERVERS='[{"name": "weather", "url": "https://weather.example.com/m
 - Tool descriptions go into the model's prompt and results into its context (capped
   at 20,000 characters). Only connect servers you trust as much as the agent itself,
   and allow the API to reach their hosts in your network policy.
+
+### Database logins
+
+The API runs user-written SQL (`POST /query/sql`), and a query filter can't make that
+safe on its own: a superuser can read server files and password hashes with an innocent
+looking `SELECT`. So the API connects with its own login, and only the migration steps
+use the owner:
+
+- `GEOGLOBE_ADMIN_DATABASE_URL`: the owner (in Compose, `POSTGRES_USER`). Used by
+  `migrate`, `seed` and `rag.ingest`.
+- `GEOGLOBE_DATABASE_URL`: the API's login (Compose: `geoglobe_api` with
+  `GEOGLOBE_API_DB_PASSWORD`). `migrate` creates or updates it: it can log in, is not a
+  superuser, can only `SELECT` (through `geoglobe_ro`) and defaults to read-only
+  transactions with the statement timeout.
+
+If the API still connects as a superuser (one URL for everything), raw SQL answers 503
+with the fix; maps, tiles, RAG and the agent keep working. On managed Postgres, where the
+owner isn't a superuser, the same split still keeps the API from writing.
 
 ## 6. Operations notes and known limits
 

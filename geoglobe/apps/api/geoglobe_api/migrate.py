@@ -19,7 +19,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .config import get_settings
+from .config import admin_settings, get_settings
 
 _IMAGE_DIR = Path("/app/migrations")
 _LOCK_KEY = 0x6E06_10BE  # arbitrary, stable advisory-lock id for this app
@@ -71,7 +71,7 @@ def pending(migrations: list[Migration], applied: dict[str, str]) -> list[Migrat
 def run(dry_run: bool = False) -> list[str]:  # pragma: no cover - needs Postgres
     from sqlalchemy import create_engine, text
 
-    settings = get_settings()
+    settings = admin_settings()
     if not settings.database_url:
         raise SystemExit("GEOGLOBE_DATABASE_URL must be set to run migrations")
     engine = create_engine(settings.database_url)
@@ -110,6 +110,28 @@ def run(dry_run: bool = False) -> list[str]:  # pragma: no cover - needs Postgre
     return [m.name for m in todo]
 
 
+def provision_api_role() -> str | None:  # pragma: no cover - needs Postgres
+    """With GEOGLOBE_ADMIN_DATABASE_URL set, create or update the login named in
+    GEOGLOBE_DATABASE_URL as the API's least-privilege role. Returns what was done."""
+    from sqlalchemy import create_engine
+
+    from .db_roles import RoleSetupError, provision_runtime_role, url_user
+
+    settings = get_settings()
+    if not (settings.admin_database_url and settings.database_url):
+        return None
+    user, password = url_user(settings.database_url)
+    admin_user, _ = url_user(settings.admin_database_url)
+    if user == admin_user:
+        return None  # one login for everything: nothing to set up (see DEPLOYMENT.md)
+    if not password:
+        raise RoleSetupError("GEOGLOBE_DATABASE_URL needs a password for the API's login")
+    result = provision_runtime_role(
+        create_engine(settings.admin_database_url), user, password, settings.statement_timeout_ms
+    )
+    return f"{result} read-only API login '{user}'"
+
+
 def main() -> None:  # pragma: no cover
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="list pending, apply nothing")
@@ -117,6 +139,10 @@ def main() -> None:  # pragma: no cover
     names = run(dry_run=args.dry_run)
     verb = "Pending" if args.dry_run else "Applied"
     print(f"{verb}: {', '.join(names) if names else 'nothing — schema is up to date'}")
+    if not args.dry_run:
+        done = provision_api_role()
+        if done:
+            print(done[0].upper() + done[1:])
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -39,6 +39,7 @@ spec:
           envFrom:
             - configMapRef: { name: geoglobe-config }
             - secretRef: { name: geoglobe-secrets }
+            - secretRef: { name: geoglobe-db-admin }
           securityContext: &hardened
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -102,3 +103,4 @@ spec:
           envFrom:
             - configMapRef: { name: geoglobe-config }
             - secretRef: { name: geoglobe-secrets }
+            - secretRef: { name: geoglobe-db-admin }

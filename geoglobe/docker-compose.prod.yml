@@ -21,7 +21,9 @@ x-api-image: &api-image
     - /tmp
   environment: &api-env
     GEOGLOBE_ENVIRONMENT: production
-    GEOGLOBE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    # The API's own read-only login (created by the migrate service), never the owner:
+    # it runs user SQL, and only the database's permissions can make that safe.
+    GEOGLOBE_DATABASE_URL: postgresql+psycopg://geoglobe_api:${GEOGLOBE_API_DB_PASSWORD:?set GEOGLOBE_API_DB_PASSWORD in .env (openssl rand -hex 24)}@db:5432/${POSTGRES_DB}
     GEOGLOBE_REDIS_URL: redis://redis:6379/0
 
 services:
@@ -67,6 +69,10 @@ services:
   migrate:
     <<: *api-image
     restart: 'no'
+    environment:
+      <<: *api-env
+      # Owner access for migrations and seeding; also creates/updates the API's login.
+      GEOGLOBE_ADMIN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     command:
       - sh
       - -c

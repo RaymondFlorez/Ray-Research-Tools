@@ -26,13 +26,17 @@ configMapGenerator:
       - GEOGLOBE_QUERY_CACHE_TTL_S=300
       - GEOGLOBE_SEED_DEMO_DATA=true
 
-# secrets.env holds POSTGRES_PASSWORD, GEOGLOBE_DATABASE_URL, GEOGLOBE_JWT_SECRET and
-# GEOGLOBE_ANTHROPIC_API_KEY. In a real cluster prefer an external secret store
+# secrets.env holds POSTGRES_PASSWORD, GEOGLOBE_DATABASE_URL (the API's read-only login),
+# GEOGLOBE_JWT_SECRET and GEOGLOBE_ANTHROPIC_API_KEY; db-admin.env the owner's URL. In a real cluster prefer an external secret store
 # (External Secrets Operator, Sealed Secrets, or your cloud's secret manager).
 secretGenerator:
   - name: geoglobe-secrets
     envs:
       - secrets.env
+  # The owner's URL, kept apart so only migrations and seeding can use it.
+  - name: geoglobe-db-admin
+    envs:
+      - db-admin.env
 
 # Release images, published by .github/workflows/geoglobe-release.yml when a
 # geoglobe-v<version> tag is pushed. Point these at your own registry for custom builds.
