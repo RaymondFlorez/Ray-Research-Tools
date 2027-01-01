@@ -11,3 +11,4 @@ export * from './time';
 export * from './spec';
 export * from './instantiate';
 export * from './lod';
+export * from './geodesy';

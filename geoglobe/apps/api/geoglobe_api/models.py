@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from .geo import MAX_SURFACE_DISTANCE_KM, validate_bbox, validate_lnglat
 
 FilterOp = Literal["eq", "gt", "gte", "lt", "lte"]
 
@@ -18,11 +20,22 @@ class AttributeFilter(BaseModel):
 
 class GeoQueryRequest(BaseModel):
     dataset: str
-    # Spatial predicate: an optional bbox [west, south, east, north] ...
+    # Spatial predicate: an optional bbox [west, south, east, north] in WGS84 degrees;
+    # west > east crosses the antimeridian (RFC 7946) ...
     bbox: tuple[float, float, float, float] | None = None
-    # ... or a center + radius (km).
-    center: tuple[float, float] | None = None  # [lng, lat]
-    radius_km: float | None = None
+    # ... or a center [lng, lat] + great-circle radius (km).
+    center: tuple[float, float] | None = None
+    radius_km: float | None = Field(default=None, gt=0, le=MAX_SURFACE_DISTANCE_KM)
+
+    @field_validator("bbox")
+    @classmethod
+    def _check_bbox(cls, v: tuple[float, float, float, float] | None):
+        return None if v is None else validate_bbox(v)
+
+    @field_validator("center")
+    @classmethod
+    def _check_center(cls, v: tuple[float, float] | None):
+        return None if v is None else validate_lnglat(v)
     # Attribute predicates keyed by field name.
     filters: dict[str, AttributeFilter] = Field(default_factory=dict)
     limit: int = 5000
@@ -50,8 +63,13 @@ class SqlQueryResponse(BaseModel):
 
 class RagSearchRequest(BaseModel):
     query: str
-    bbox: tuple[float, float, float, float] | None = None
+    bbox: tuple[float, float, float, float] | None = None  # as GeoQueryRequest.bbox
     k: int = 4
+
+    @field_validator("bbox")
+    @classmethod
+    def _check_bbox(cls, v: tuple[float, float, float, float] | None):
+        return None if v is None else validate_bbox(v)
 
 
 class RagHitModel(BaseModel):

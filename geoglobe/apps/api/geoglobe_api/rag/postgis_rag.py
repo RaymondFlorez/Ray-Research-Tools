@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, text
 
+from ..geo import bbox_sql
 from .store import BBox, Chunk, RagHit
 
 if TYPE_CHECKING:
@@ -163,8 +164,7 @@ class PgVectorStore:
         params: dict[str, object] = {"q": _vec_literal(query_vec), "k": k}
         where = ""
         if bbox:
-            params.update(w=bbox[0], s=bbox[1], e=bbox[2], n=bbox[3])
-            where = "WHERE ST_Intersects(geom, ST_MakeEnvelope(:w, :s, :e, :n, 4326))"
+            where = "WHERE " + bbox_sql("geom", bbox, params)
         sql = f"""
         SELECT id, doc_id, title, content, ST_X(geom) AS lng, ST_Y(geom) AS lat,
                1 - (embedding <=> CAST(:q AS vector)) AS score

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import DeckGL from '@deck.gl/react';
 import { _GlobeView as GlobeView, type Layer, type PickingInfo } from '@deck.gl/core';
 import { ScatterplotLayer, SolidPolygonLayer, TextLayer } from '@deck.gl/layers';
@@ -55,6 +55,7 @@ export function DeckGlobeRenderer({
   time,
   controller = true,
   requestHeaders,
+  onLayerErrors,
 }: GlobeRendererProps) {
   const view = useMemo(() => new GlobeView({ id: 'globe', resolution: 4 }), []);
 
@@ -71,16 +72,26 @@ export function DeckGlobeRenderer({
     [],
   );
 
-  const dataLayers = useMemo(
-    () =>
-      buildDeckLayers(layers, {
-        currentTime: time?.current,
-        timeRange: time?.range,
-        resolvedData: resolvedData as Record<string, unknown> | undefined,
-        requestHeaders,
-      }),
-    [layers, time?.current, time?.range, resolvedData, requestHeaders],
-  );
+  const { dataLayers, layerErrors } = useMemo(() => {
+    const errors: Record<string, string> = {};
+    const built = buildDeckLayers(layers, {
+      currentTime: time?.current,
+      timeRange: time?.range,
+      resolvedData: resolvedData as Record<string, unknown> | undefined,
+      requestHeaders,
+      onLayerError: (id, message) => {
+        errors[id] = message;
+      },
+    });
+    return { dataLayers: built, layerErrors: errors };
+  }, [layers, time?.current, time?.range, resolvedData, requestHeaders]);
+
+  useEffect(() => {
+    for (const [id, message] of Object.entries(layerErrors)) {
+      console.error(`layer '${id}' not drawn: ${message}`);
+    }
+    onLayerErrors?.(layerErrors);
+  }, [layerErrors, onLayerErrors]);
 
   const annotationLayers = useMemo(() => {
     const anns = annotations ?? [];

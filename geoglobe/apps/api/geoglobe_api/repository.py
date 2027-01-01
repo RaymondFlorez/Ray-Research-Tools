@@ -12,10 +12,10 @@ identical regardless of backend.
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any, Protocol
 
+from .geo import bbox_contains, haversine_km
 from .models import CatalogEntry, GeoQueryRequest, GeoQueryResponse
 
 DATA_DIR = Path(__file__).parent / "data"
@@ -36,15 +36,6 @@ class DataRepository(Protocol):
     def mvt_tile(self, layer: str, z: int, x: int, y: int) -> bytes: ...
 
 
-def _haversine_km(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dphi = math.radians(lat2 - lat1)
-    dlmb = math.radians(lng2 - lng1)
-    a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
-
-
 def _passes_filters(row: dict[str, Any], req: GeoQueryRequest) -> bool:
     for field, flt in req.filters.items():
         raw = row.get(field)
@@ -62,11 +53,6 @@ def _passes_filters(row: dict[str, Any], req: GeoQueryRequest) -> bool:
         if flt.op == "lte" and not v <= flt.value:
             return False
     return True
-
-
-def _in_bbox(lng: float, lat: float, bbox: tuple[float, float, float, float]) -> bool:
-    west, south, east, north = bbox
-    return west <= lng <= east and south <= lat <= north
 
 
 class InMemoryRepository:
@@ -117,10 +103,10 @@ class InMemoryRepository:
         truncated = False
         for row in rows:
             lng, lat = row["lng"], row["lat"]
-            if req.bbox and not _in_bbox(lng, lat, req.bbox):
+            if req.bbox and not bbox_contains(req.bbox, lng, lat):
                 continue
             if req.center and req.radius_km is not None:
-                if _haversine_km(req.center[0], req.center[1], lng, lat) > req.radius_km:
+                if haversine_km(req.center[0], req.center[1], lng, lat) > req.radius_km:
                     continue
             if not _passes_filters(row, req):
                 continue

@@ -1,6 +1,8 @@
 import type { Encoding, Layer, LayerSource } from '@geoglobe/scene-schema';
 import { makeColorAccessor, type RGBA } from './scales';
 import { withinTime, type TimeRange } from './time';
+import { greatCirclePath } from './geodesy';
+import type { LngLat } from './lod';
 
 /**
  * A deck.gl layer described as plain data: which deck layer class to build and the
@@ -9,7 +11,13 @@ import { withinTime, type TimeRange } from './time';
  * `instantiate.ts` turns a spec into a real deck.gl layer.
  */
 export type DeckLayerType =
-  'GeoJsonLayer' | 'ScatterplotLayer' | 'ColumnLayer' | 'HeatmapLayer' | 'MVTLayer' | 'TileLayer';
+  | 'GeoJsonLayer'
+  | 'ScatterplotLayer'
+  | 'ColumnLayer'
+  | 'HeatmapLayer'
+  | 'PathLayer'
+  | 'MVTLayer'
+  | 'TileLayer';
 
 export interface DeckLayerSpec {
   type: DeckLayerType;
@@ -224,9 +232,25 @@ export function buildLayerSpec(layer: Layer, opts: BuildOptions = {}): DeckLayer
       applyFilters(props, layer.encoding, opts);
       return { type: 'HeatmapLayer', props };
     }
-    case 'arc':
-      // ArcLayer (origin→destination flows) is out of scope for Step 4.
-      throw new Error(`Layer type 'arc' is not implemented yet`);
+    case 'arc': {
+      // Origin -> destination flows. Each record has `source` and `target` as
+      // [lng, lat] (WGS84 degrees), drawn as a great-circle path lifted at its middle.
+      // deck.gl's ArcLayer draws almost nothing on GlobeView here (docs/EXPERIMENT_LOG.md),
+      // so the path is computed by `greatCirclePath` and drawn with a PathLayer.
+      const props: Record<string, unknown> = {
+        ...common,
+        data: resolveData(layer, opts),
+        getPath: (d: Datum) =>
+          greatCirclePath(d.source as LngLat, d.target as LngLat, { heightFraction: 0.08 }),
+        getColor: layer.encoding.fill ?? DEFAULT_POINT,
+        getWidth: layer.encoding.lineWidthMinPixels ?? 2,
+        widthUnits: 'pixels',
+        jointRounded: true,
+        capRounded: true,
+      };
+      applyFilters(props, layer.encoding, opts);
+      return { type: 'PathLayer', props };
+    }
     default: {
       const _never: never = layer.type;
       throw new Error(`Unsupported layer type: ${String(_never)}`);

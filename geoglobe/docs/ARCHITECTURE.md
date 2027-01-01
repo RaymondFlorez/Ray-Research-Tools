@@ -306,3 +306,13 @@ geoglobe/
 8. **MCP + action tools** — MCP client, web/action tools, tool gateway.
 9. **Harden** — auth, guardrails, observability, golden-trace tests.
 10. **Polish/deploy** — performance/LOD, theming, packaging, deployment.
+
+---
+
+## Engineering records
+
+- [COORDINATE_SYSTEMS.md](COORDINATE_SYSTEMS.md): coordinate conventions, transformations
+  and measured tolerances (distances, antimeridian, globe camera, great circles).
+- [KNOWN_ISSUES.md](KNOWN_ISSUES.md): reproduced limitations not fixed yet.
+- [EXPERIMENT_LOG.md](EXPERIMENT_LOG.md): hypotheses, experiments and results.
+- [NEXT_TASKS.md](NEXT_TASKS.md): the prioritised queue, with acceptance criteria.
