@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.0 — 2026-12-28
+## v0.3.0 — 2027-01-01
 
 The agent moves to the current Claude models, streams its replies and progress notes,
 sees the globe and remembers the conversation, and can use external MCP servers. Each
