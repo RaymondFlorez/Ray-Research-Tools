@@ -54,6 +54,7 @@ export function DeckGlobeRenderer({
   annotations,
   time,
   controller = true,
+  requestHeaders,
 }: GlobeRendererProps) {
   const view = useMemo(() => new GlobeView({ id: 'globe', resolution: 4 }), []);
 
@@ -76,8 +77,9 @@ export function DeckGlobeRenderer({
         currentTime: time?.current,
         timeRange: time?.range,
         resolvedData: resolvedData as Record<string, unknown> | undefined,
+        requestHeaders,
       }),
-    [layers, time?.current, time?.range, resolvedData],
+    [layers, time?.current, time?.range, resolvedData, requestHeaders],
   );
 
   const annotationLayers = useMemo(() => {

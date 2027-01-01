@@ -151,6 +151,19 @@ describe('buildLayerSpec — tile sources', () => {
       }),
     );
     expect(spec.type).toBe('MVTLayer');
+    expect(spec.props.loadOptions).toBeUndefined();
+  });
+
+  it('adds request headers for tile URLs the caller vouches for', () => {
+    const mvt = (url: string) =>
+      layer({ id: 'mvt', type: 'polygon', source: { kind: 'vector-tile', url } });
+    const requestHeaders = (url: string) =>
+      url.startsWith('/api/') ? { authorization: 'Bearer t' } : undefined;
+
+    const own = buildLayerSpec(mvt('/api/tiles/earthquakes/{z}/{x}/{y}.mvt'), { requestHeaders });
+    expect(own.props.loadOptions).toEqual({ fetch: { headers: { authorization: 'Bearer t' } } });
+    const other = buildLayerSpec(mvt('https://tiles.example/{z}/{x}/{y}.mvt'), { requestHeaders });
+    expect(other.props.loadOptions).toBeUndefined();
   });
 });
 

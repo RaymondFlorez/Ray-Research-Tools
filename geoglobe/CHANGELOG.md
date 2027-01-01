@@ -63,6 +63,14 @@ with its own read-only login, which migrate creates. On Kubernetes, the API logi
   shared across API replicas through Redis when it is configured.
 - **Lower cost for conversations and tool loops.** Requests now also use automatic
   prompt caching, so earlier turns are read from cache instead of billed again.
+- **Fix: some data endpoints ignored sign-in.** With `GEOGLOBE_AUTH_REQUIRED=true`,
+  `/layers/catalog`, `/tiles/...` and `/rag/search` still answered anyone, so your own
+  ingested documents were searchable without signing in. Every data endpoint now needs
+  a signed-in caller with its scope (`data`, or `rag` for search), the same scopes the
+  agent's tools check; a missing scope gets 403. Vector-tile layers send the sign-in
+  token to the app's own API (never to other tile servers).
+- Agent questions longer than `GEOGLOBE_AGENT_MAX_QUESTION_CHARS` (4,000) are refused
+  before they reach the model.
 - **Fix: raw SQL ran as a database superuser.** The API connected as the database
   owner, which the Postgres image makes a superuser, and its query filter only looked
   for keywords. Any signed-in user could read server files and password hashes through

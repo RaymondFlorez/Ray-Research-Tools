@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     # With auth disabled everyone counts as one user, so these cap the whole deployment.
     agent_questions_per_minute: int = Field(default=10, ge=0)
     agent_questions_per_day: int = Field(default=500, ge=0)
+    # Longest question accepted (every question is sent to the model).
+    agent_max_question_chars: int = Field(default=4000, ge=1)
     # Hosts the agent's web_fetch may read (a domain also allows its subdomains), as JSON.
     # Redirects are checked against it too, and internal addresses are always refused.
     action_allowed_domains: list[str] = Field(

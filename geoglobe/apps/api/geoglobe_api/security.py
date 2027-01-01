@@ -207,6 +207,18 @@ def require_auth(
         raise HTTPException(status_code=401, detail=str(exc)) from exc
 
 
+def require_scope(scope: str):
+    """FastAPI dependency factory: a signed-in caller holding `scope` (403 otherwise).
+    With auth disabled (dev) everyone holds every scope."""
+
+    def dependency(auth: AuthContext = Depends(require_auth)) -> AuthContext:
+        if scope not in auth.scopes:
+            raise HTTPException(status_code=403, detail=f"missing scope: {scope}")
+        return auth
+
+    return dependency
+
+
 async def authenticate_ws(ws: WebSocket, settings: Settings) -> AuthContext:
     """Authenticate an accepted WebSocket. Browsers can't set headers on a WebSocket
     handshake, so the client's first message carries the token:

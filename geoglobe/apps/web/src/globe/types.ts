@@ -37,6 +37,8 @@ export interface GlobeRendererProps {
   time?: TimeState;
   /** Enable orbit/zoom controls. Default true. */
   controller?: boolean;
+  /** Extra headers for tile requests (the API's sign-in token for its own URLs). */
+  requestHeaders?: (url: string) => Record<string, string> | undefined;
 }
 
 /** A picked feature, normalized across engines. */

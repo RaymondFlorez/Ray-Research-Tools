@@ -10,6 +10,8 @@ import { useSceneStore } from '../store/sceneStore';
 import { useInspectorStore } from '../store/inspectorStore';
 import { useLayerStatusStore } from '../store/layerStatusStore';
 import { useResolvedData } from '../data/useResolvedData';
+import { apiRequestHeaders } from '../data/api';
+import { useAuthStore } from '../data/auth';
 import { DeckGlobeRenderer } from './DeckGlobeRenderer';
 import { viewportToViewState } from './sceneAdapter';
 import type { GlobeRenderer } from './types';
@@ -35,6 +37,9 @@ export function GlobeCanvas({ Renderer = DeckGlobeRenderer, autoRotate = true }:
   const setPicked = useInspectorStore((s) => s.setPicked);
   const setStatus = useLayerStatusStore((s) => s.setStatus);
   const interacting = useRef(false);
+  // A new function on sign-in/out, so tile layers are rebuilt with the current token.
+  const authStatus = useAuthStore((s) => s.status);
+  const requestHeaders = useMemo(() => (url: string) => apiRequestHeaders(url), [authStatus]);
 
   // Viewport culling (Step 11): a coarse, snapped bbox once zoomed in, null for the whole
   // globe. Memoized by its string form so the 60 fps camera updates don't create new
@@ -80,6 +85,7 @@ export function GlobeCanvas({ Renderer = DeckGlobeRenderer, autoRotate = true }:
       viewState={viewState}
       layers={scene.layers}
       resolvedData={resolvedData}
+      requestHeaders={requestHeaders}
       annotations={scene.annotations}
       time={scene.time}
       onViewStateChange={(vs) =>
