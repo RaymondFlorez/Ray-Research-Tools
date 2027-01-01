@@ -258,6 +258,7 @@ any environment, as does an OIDC issuer without an audience.
 | `GEOGLOBE_MCP_SERVERS`                                | `[]`                   | External MCP servers (JSON); see "MCP servers" below                |
 | `GEOGLOBE_ACTION_ALLOWED_DOMAINS`                     | example/wikipedia/usgs | Hosts `web_fetch` may read (JSON list; subdomains included)         |
 | `GEOGLOBE_AGENT_QUESTIONS_PER_MINUTE` / `..._PER_DAY` | `10` / `500`           | Per signed-in user (0 = off); shared via Redis when set             |
+| `GEOGLOBE_AGENT_MAX_QUESTION_CHARS`                   | `4000`                 | Longest agent question accepted                                     |
 | `GEOGLOBE_MAX_ROWS` / `GEOGLOBE_STATEMENT_TIMEOUT_MS` | `5000` / `5000`        | Query guardrails                                                    |
 | `GEOGLOBE_TRACE_BUFFER_SIZE`                          | `200`                  | Recent agent traces kept (`/traces`); shared via Redis when set     |
 | `GEOGLOBE_RAG_EMBEDDER`                               | `hashing`              | `fastembed` = local semantic model; `.env.example`/k8s set it       |

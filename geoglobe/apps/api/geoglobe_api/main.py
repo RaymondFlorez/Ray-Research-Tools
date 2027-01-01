@@ -33,7 +33,14 @@ from .repository import (
     SqlUnavailable,
     UnsupportedOperation,
 )
-from .security import AuthContext, AuthUnavailable, JwtError, authenticate_ws, require_auth
+from .security import (
+    AuthContext,
+    AuthUnavailable,
+    JwtError,
+    authenticate_ws,
+    require_auth,
+    require_scope,
+)
 from .sql_guard import SqlNotAllowed, validate_read_only_sql
 from .tiles import InvalidTile, validate_tile
 from .tracing import TraceRecorder, TraceStore, build_trace_store
@@ -168,8 +175,13 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
             }
         return {"auth_required": cfg.auth_required, "oidc": oidc}
 
+    # Every data endpoint needs a signed-in caller with the matching scope (the same
+    # scopes the agent's tools check); with auth disabled, everyone has them all.
     @app.get("/layers/catalog", response_model=Catalog)
-    def catalog(repo: DataRepository = Depends(get_repository)) -> Catalog:
+    def catalog(
+        repo: DataRepository = Depends(get_repository),
+        _auth: AuthContext = Depends(require_scope("data")),
+    ) -> Catalog:
         return Catalog(datasets=repo.catalog())
 
     @app.post("/query/geo", response_model=GeoQueryResponse)
@@ -177,7 +189,7 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
         req: GeoQueryRequest,
         repo: DataRepository = Depends(get_repository),
         settings: Settings = Depends(get_settings),
-        _auth: AuthContext = Depends(require_auth),
+        _auth: AuthContext = Depends(require_scope("data")),
     ) -> GeoQueryResponse:
         if req.limit > settings.max_rows:
             req.limit = settings.max_rows
@@ -197,7 +209,7 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
     def query_sql(
         req: SqlQueryRequest,
         repo: DataRepository = Depends(get_repository),
-        _auth: AuthContext = Depends(require_auth),
+        _auth: AuthContext = Depends(require_scope("data")),
     ) -> SqlQueryResponse:
         try:
             validate_read_only_sql(req.sql)  # reject early with a clear 400
@@ -213,7 +225,12 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
 
     @app.get("/tiles/{layer}/{z}/{x}/{y}.mvt")
     def tiles(
-        layer: str, z: int, x: int, y: int, repo: DataRepository = Depends(get_repository)
+        layer: str,
+        z: int,
+        x: int,
+        y: int,
+        repo: DataRepository = Depends(get_repository),
+        _auth: AuthContext = Depends(require_scope("data")),
     ) -> Response:
         try:
             validate_tile(z, x, y)  # reject bad coordinates before touching the repo
@@ -227,7 +244,11 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
         return Response(content=data, media_type="application/vnd.mapbox-vector-tile")
 
     @app.post("/rag/search", response_model=RagSearchResponse)
-    def rag_search(req: RagSearchRequest, rag: RagService = Depends(get_rag)) -> RagSearchResponse:
+    def rag_search(
+        req: RagSearchRequest,
+        rag: RagService = Depends(get_rag),
+        _auth: AuthContext = Depends(require_scope("rag")),
+    ) -> RagSearchResponse:
         try:
             hits = rag.search(req.query, bbox=req.bbox, k=req.k)
         except RagUnavailable as exc:
@@ -320,6 +341,19 @@ def create_app(repository: DataRepository | None = None) -> FastAPI:
                     continue
                 query = payload.get("query", "")
                 if not isinstance(query, str) or not query:
+                    continue
+                if len(query) > settings.agent_max_question_chars:
+                    # Each question is sent to the model: a huge one costs real money.
+                    await ws.send_json(
+                        {
+                            "type": "error",
+                            "data": {
+                                "message": "Question too long (limit "
+                                f"{settings.agent_max_question_chars} characters).",
+                                "status": 413,
+                            },
+                        }
+                    )
                     continue
                 if auth.expired():
                     # The socket outlives the token it was opened with; stop at expiry.

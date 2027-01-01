@@ -27,6 +27,11 @@ export interface BuildOptions {
    * geo-query layers become renderable on the client.
    */
   resolvedData?: Record<string, unknown>;
+  /**
+   * Extra request headers for a tile URL, e.g. the sign-in token for the app's own API.
+   * Return nothing for URLs on other hosts, so credentials never leave the app's origin.
+   */
+  requestHeaders?: (url: string) => Record<string, string> | undefined;
 }
 
 const DEFAULT_FILL: RGBA = [58, 78, 110, 210];
@@ -141,11 +146,15 @@ export function buildLayerSpec(layer: Layer, opts: BuildOptions = {}): DeckLayer
     return { type: 'TileLayer', raster: true, props: { ...common, data: layer.source.url } };
   }
   if (layer.source.kind === 'vector-tile') {
+    const headers = opts.requestHeaders?.(layer.source.url);
     return {
       type: 'MVTLayer',
       props: {
         ...common,
         data: layer.source.url,
+        ...(headers && Object.keys(headers).length > 0
+          ? { loadOptions: { fetch: { headers } } }
+          : {}),
         getFillColor: layer.encoding.fill ?? DEFAULT_FILL,
         getLineColor: layer.encoding.line ?? DEFAULT_LINE,
         lineWidthMinPixels: layer.encoding.lineWidthMinPixels ?? 0.5,

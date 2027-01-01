@@ -289,3 +289,59 @@ def test_users_only_see_their_own_traces(monkeypatch):
         assert {t["subject"] for t in everyone} >= {"alice", "bob"}
     finally:
         get_settings.cache_clear()
+
+
+def test_every_data_endpoint_needs_sign_in_and_its_scope(monkeypatch):
+    from geoglobe_api.config import get_settings
+
+    monkeypatch.setenv("GEOGLOBE_AUTH_REQUIRED", "true")
+    monkeypatch.setenv("GEOGLOBE_JWT_SECRET", SECRET)
+    get_settings.cache_clear()
+    try:
+        client = TestClient(create_app(repository=InMemoryRepository()))
+
+        def bearer(scope: str) -> dict:
+            token = sign_jwt({"sub": "u", "scope": scope, "exp": time.time() + 60}, SECRET)
+            return {"Authorization": f"Bearer {token}"}
+
+        calls = {
+            "data": [
+                ("get", "/layers/catalog", None),
+                ("post", "/query/geo", {"dataset": "earthquakes"}),
+                ("post", "/query/sql", {"sql": "SELECT 1"}),
+                ("get", "/tiles/earthquakes/0/0/0.mvt", None),
+            ],
+            "rag": [("post", "/rag/search", {"query": "Tohoku"})],
+        }
+        for scope, endpoints in calls.items():
+            other = "rag" if scope == "data" else "data"
+            for method, path, body in endpoints:
+                send = getattr(client, method)
+                kwargs = {"json": body} if body is not None else {}
+                assert send(path, **kwargs).status_code == 401, path  # anonymous
+                assert send(path, headers=bearer(other), **kwargs).status_code == 403, path
+                allowed = send(path, headers=bearer(scope), **kwargs).status_code
+                assert allowed not in (401, 403), (path, allowed)
+        assert client.get("/health").status_code == 200  # still public
+        assert client.get("/auth/config").status_code == 200
+    finally:
+        get_settings.cache_clear()
+
+
+def test_overlong_questions_are_refused_before_the_model(monkeypatch):
+    from geoglobe_api.config import get_settings
+
+    monkeypatch.setenv("GEOGLOBE_AGENT_LLM", "demo")
+    monkeypatch.setenv("GEOGLOBE_AGENT_MAX_QUESTION_CHARS", "50")
+    get_settings.cache_clear()
+    try:
+        client = TestClient(create_app(repository=InMemoryRepository()))
+        with client.websocket_connect("/ws/agent") as ws:
+            ws.send_json({"query": "x" * 51})
+            event = ws.receive_json()
+            assert event["type"] == "error" and event["data"]["status"] == 413
+            ws.send_json({"query": "short question"})  # the socket stays usable
+            while (event := ws.receive_json())["type"] != "done":
+                assert event["type"] != "error", event
+    finally:
+        get_settings.cache_clear()

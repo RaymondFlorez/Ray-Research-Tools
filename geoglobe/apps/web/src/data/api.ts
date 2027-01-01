@@ -4,6 +4,23 @@ import { API_URL } from './config';
 
 export { API_URL };
 
+/**
+ * Headers for a request to `url`: the sign-in token when the URL is on the app's own API
+ * (same origin and under its path), nothing for anyone else's tile server.
+ */
+export function apiRequestHeaders(url: string): Record<string, string> | undefined {
+  try {
+    const api = new URL(API_URL, window.location.href);
+    const target = new URL(url, window.location.href);
+    const base = api.pathname.endsWith('/') ? api.pathname : `${api.pathname}/`;
+    if (target.origin !== api.origin || !target.pathname.startsWith(base)) return undefined;
+  } catch {
+    return undefined;
+  }
+  const headers = authHeaders();
+  return Object.keys(headers).length > 0 ? headers : undefined;
+}
+
 interface GeoQueryBody {
   dataset: string;
   bbox?: [number, number, number, number];
